@@ -211,6 +211,11 @@ describe("parseListQuery", () => {
     expect(q("")).toEqual({ limit: 20 });
   });
 
+  it("treats empty values as not sent, so the index's ?status=&source=&limit=&cursor= works as written", () => {
+    expect(q("status=&source=&limit=&cursor=")).toEqual({ limit: 20 });
+    expect(q("status=%20&source=website")).toEqual({ source: "website", limit: 20 });
+  });
+
   it("reads filters, limit and cursor", () => {
     expect(q(`status=Contacted&source=website&limit=50&cursor=${encodeCursor(9)}`)).toEqual({
       status: "contacted",

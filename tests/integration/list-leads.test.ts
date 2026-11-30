@@ -73,6 +73,12 @@ describe("GET /api/leads", () => {
     for (const lead of res.json.data) expect(lead).not.toHaveProperty("seq");
   });
 
+  it("the template advertised at GET / works when called literally", async () => {
+    const res = await list("?status=&source=&limit=&cursor=");
+    expect(res.status).toBe(200);
+    expect(res.json.data.length).toBeLessThanOrEqual(20);
+  });
+
   it("400 for a bad limit, filter or cursor", async () => {
     for (const q of ["?limit=101", "?limit=0", "?status=won", "?source=tiktok", "?cursor=garbage", "?staus=new"]) {
       const res = await list(q);

@@ -194,7 +194,9 @@ export type ListQuery = z.infer<typeof listQuerySchema>;
 
 // Bad query parameters are a 400 (the request itself is malformed), unlike body fields (422).
 export function parseListQuery(params: URLSearchParams): ListQuery {
-  const r = listQuerySchema.safeParse(Object.fromEntries(params));
+  // an empty value (?status=) means "not sent", like an empty optional field in a body
+  const sent = [...params].filter(([, v]) => v.trim() !== "");
+  const r = listQuerySchema.safeParse(Object.fromEntries(sent));
   if (!r.success) {
     const details = r.error.issues.flatMap((i) =>
       i.code === "unrecognized_keys"
