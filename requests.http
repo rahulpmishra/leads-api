@@ -5,7 +5,8 @@
 #     LEADS_API_KEY=lk_...
 # Send "Create a lead" first. The requests that need a lead id take it from that response.
 
-@baseUrl = http://localhost:3000
+# The live deployment. For a local server use http://localhost:3000
+@baseUrl = https://leads-api-pi.vercel.app
 @apiKey = {{$dotenv LEADS_API_KEY}}
 
 # The same number typed two ways. Change both to see a fresh 201.
