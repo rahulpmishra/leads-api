@@ -189,7 +189,7 @@ SQL lives in `supabase/migrations/`.
 - `lead_events`: append-only timeline. `lead_id`, `type`, `note`, `from_status`, `to_status`, `data` (jsonb), `api_key_name`, `created_at`.
 - `api_keys`: `name` (unique), `key_hash` (unique), `created_at`, `revoked_at`.
 - `create_lead(...)` and `update_lead(...)` SQL functions do each write path in one transaction. `update_lead` only applies the status change if the lead still has the status the API checked. Execute rights on them are revoked from `public`, `anon` and `authenticated`, because Postgres lets everyone run new functions by default.
-- Row-level security is on for all three tables with no policies. Table rights are granted explicitly, and only to `service_role` (the secret key). It gets no `UPDATE` on `lead_events`, so the timeline can't be edited even by the server.
+- Row-level security is on for all three tables with no policies. Table rights are granted explicitly, and only to `service_role` (the secret key). On `lead_events` it can only read and insert (no `UPDATE`, no `DELETE`), so the timeline can't be edited or trimmed even by the server. Events are removed only by the foreign key's cascade when their lead is deleted, and the API has no way to delete a lead.
 
 ## Other routes
 

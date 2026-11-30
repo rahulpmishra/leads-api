@@ -65,3 +65,13 @@ describe("keep-alive cron (real database)", () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe("timeline is insert-only for the server", () => {
+  it("the secret key can't update or delete events", async () => {
+    const sb = serviceClient();
+    const upd = await sb.from("lead_events").update({ note: "edited" }).eq("id", 1);
+    expect(upd.error?.code).toBe("42501");
+    const del = await sb.from("lead_events").delete().eq("id", 1);
+    expect(del.error?.code).toBe("42501");
+  });
+});
