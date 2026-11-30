@@ -50,3 +50,15 @@ describe("database lockdown", () => {
     expect(data).toEqual([]);
   });
 });
+
+describe("keep-alive cron (real database)", () => {
+  it("200 with the real CRON_SECRET", async () => {
+    const { GET } = await import("@/app/api/cron/keepalive/route");
+    const res = await GET(
+      new Request("http://test/api/cron/keepalive", {
+        headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+      }),
+    );
+    expect(res.status).toBe(200);
+  });
+});

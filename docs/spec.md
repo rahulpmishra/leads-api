@@ -8,7 +8,7 @@ A small real estate team in the GTA gets leads from their website, Instagram, Fa
 
 ## Stack
 
-- Next.js 16 route handlers, TypeScript, deployed on Vercel.
+- Next.js 16 route handlers, TypeScript, deployed on Vercel in Montréal (`yul1`), the same AWS region as the Supabase project (`ca-central-1`), so each database round trip stays in-region.
 - Supabase Postgres. The server talks to it with the secret key only. Row-level security is on with no policies, so the public (publishable) key can read and write nothing.
 - Validation with zod. Phone parsing with libphonenumber-js. Tests with Vitest.
 
