@@ -1,0 +1,3 @@
+# vercel deploy uploads the working folder, not the git tree: keep machine-local files out
+.npmrc
+.env*
