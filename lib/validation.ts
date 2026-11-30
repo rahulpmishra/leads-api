@@ -39,11 +39,12 @@ export function parseBudget(input: unknown): Result<number | undefined> {
       .replace(/^cad\s*/i, "")
       .replace(/\s*cad$/i, "")
       .replace(/^\$/, "")
-      .replace(/[,\s]/g, "");
-    const match = /^(\d+(?:\.\d+)?)([km])?$/i.exec(cleaned);
+      .replace(/\s/g, "");
+    // A comma only counts as a thousands separator: "750,000" yes; "750000,50" or "1,2M" is a 422.
+    const match = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?([km])?$/i.exec(cleaned);
     if (!match) return { ok: false, message: BUDGET_HELP };
-    const multiplier = { k: 1_000, m: 1_000_000 }[match[2]?.toLowerCase() ?? ""] ?? 1;
-    amount = Number(match[1]) * multiplier;
+    const multiplier = { k: 1_000, m: 1_000_000 }[match[3]?.toLowerCase() ?? ""] ?? 1;
+    amount = Number(match[1].replace(/,/g, "") + (match[2] ?? "")) * multiplier;
   } else {
     return { ok: false, message: BUDGET_HELP };
   }

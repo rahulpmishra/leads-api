@@ -70,6 +70,19 @@ describe("parseBudget", () => {
       expect(parseBudget(input).ok).toBe(false);
     },
   );
+
+  // A comma is only a thousands separator. Read any other way it saves a wrong amount with a 201.
+  it.each([
+    ["1,000,000", 1000000],
+    ["$1,250,000.50", 1250001],
+    ["1, 000", 1000],
+  ])("reads thousands separators: %j as %d", (input, expected) => {
+    expect(parseBudget(input)).toEqual({ ok: true, value: expected });
+  });
+
+  it.each(["750000,50", "1,2M", "7,50,000", "1,0000", "1,00"])("rejects %j: a comma that isn't a thousands separator", (input) => {
+    expect(parseBudget(input).ok).toBe(false);
+  });
 });
 
 describe("createLeadSchema", () => {
