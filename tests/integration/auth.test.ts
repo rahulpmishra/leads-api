@@ -26,11 +26,14 @@ describe("authenticate (real database)", () => {
 });
 
 describe("database lockdown", () => {
-  const publishable = process.env.SUPABASE_PUBLISHABLE_KEY;
-  const anon = () =>
-    createClient(process.env.SUPABASE_URL!, publishable!, { auth: { persistSession: false } });
+  // No skipping: without the publishable key these tests would prove nothing, so the run fails instead.
+  const anon = () => {
+    const publishable = process.env.SUPABASE_PUBLISHABLE_KEY;
+    if (!publishable) throw new Error("SUPABASE_PUBLISHABLE_KEY is missing from .env.local; the lockdown tests need it.");
+    return createClient(process.env.SUPABASE_URL!, publishable, { auth: { persistSession: false } });
+  };
 
-  it.skipIf(!publishable)("the publishable key cannot read any table", async () => {
+  it("the publishable key cannot read any table", async () => {
     for (const table of ["leads", "lead_events", "api_keys"]) {
       const { data, error } = await anon().from(table).select("*").limit(1);
       expect(error, `${table} should refuse`).not.toBeNull();
@@ -38,7 +41,7 @@ describe("database lockdown", () => {
     }
   });
 
-  it.skipIf(!publishable)("the publishable key cannot call create_lead", async () => {
+  it("the publishable key cannot call create_lead", async () => {
     const phone = testPhone(99);
     const { error } = await anon().rpc("create_lead", {
       p_name: "Should Not Exist", p_phone: phone.stored, p_email: null, p_source: "website",

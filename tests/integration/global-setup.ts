@@ -13,6 +13,8 @@ declare module "vitest" {
 // Runs once per `npm run test:integration`: clear leftovers, create two temporary keys, clear again at the end.
 export default async function setup(project: TestProject) {
   const env = loadEnv("development", process.cwd(), "");
+  const missing = ["SUPABASE_URL", "SUPABASE_SECRET_KEY", "SUPABASE_PUBLISHABLE_KEY"].filter((k) => !env[k]);
+  if (missing.length) throw new Error(`Integration tests need ${missing.join(", ")} in .env.local (see .env.example).`);
   await cleanupTestData(env);
 
   const run = `${TEST_KEY_PREFIX}${Date.now()}`;
