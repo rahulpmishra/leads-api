@@ -45,6 +45,7 @@ describe("GET /api/leads", () => {
   it("a lead created mid-scroll doesn't shift the next page", async () => {
     for (let i = 0; i < 4; i++) await newLead();
     const page1 = await list("?limit=2");
+    expect(page1.json.data).toHaveLength(2);
     const late = await newLead();
     const page2 = await list(`?limit=2&cursor=${page1.json.next_cursor}`);
 
