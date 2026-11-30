@@ -48,7 +48,8 @@ async function call(method, path, { body, raw, apiKey = key } = {}) {
 function expectError(name, r, status, code) {
   const e = r.json?.error;
   const ok = r.status === status && e?.code === code && typeof e.message === "string" && !!r.requestId && e.request_id === r.requestId;
-  check(name, ok, `got ${r.status} ${e?.code ?? "(no error code)"}, request ${r.requestId}`);
+  // Only the error object is printed, never a success body: those hold real leads.
+  check(name, ok, `got ${r.status} ${JSON.stringify(e ?? "no error object").slice(0, 300)}, x-request-id ${r.requestId}`);
 }
 
 const LEADS = "/api/leads";
