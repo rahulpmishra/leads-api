@@ -60,6 +60,28 @@ describe("PATCH /api/leads/:id: allowed changes", () => {
   });
 });
 
+describe("PATCH /api/leads/:id: updated_at", () => {
+  it("moves on a status change and on a note; created_at never moves", async () => {
+    const id = await newLead();
+    const t0 = (await patch(id, { status: "new" })).json.data; // no-op: read the starting values
+    const t1 = (await patch(id, { status: "contacted" })).json.data;
+    expect(t1.updated_at > t0.updated_at).toBe(true);
+    const t2 = (await patch(id, { note: "second call booked" })).json.data;
+    expect(t2.updated_at > t1.updated_at).toBe(true);
+    expect(t2.created_at).toBe(t0.created_at);
+  });
+
+  it("same status plus a note: the note is added, no status change, updated_at moves", async () => {
+    const id = await newLead();
+    const before = (await patch(id, { status: "new" })).json.data;
+    const res = await patch(id, { status: "new", note: "Still deciding between two areas" });
+    expect(res.status).toBe(200);
+    expect(res.json.data.status).toBe("new");
+    expect(res.json.data.timeline.map((e: { type: string }) => e.type)).toEqual(["created", "note"]);
+    expect(res.json.data.updated_at > before.updated_at).toBe(true);
+  });
+});
+
 describe("PATCH /api/leads/:id: refused changes", () => {
   it("409 for a skipped step, with the allowed next statuses; nothing written", async () => {
     const id = await newLead();

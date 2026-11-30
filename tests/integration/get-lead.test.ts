@@ -67,6 +67,20 @@ describe("routes that don't exist", () => {
     expect(res.status).toBe(405);
     expect(res.json.error.code).toBe("method_not_allowed");
     expect(res.headers.get("allow")).toBe("GET, PATCH");
+    expect(res.json.error).toEqual({
+      code: "method_not_allowed",
+      message: "Use GET or PATCH on this path.",
+      allowed_methods: ["GET", "PATCH"],
+      request_id: res.headers.get("x-request-id"),
+    });
+  });
+
+  it("405 on the collection lists GET and POST", async () => {
+    const { DELETE: deleteAll } = await import("@/app/api/leads/route");
+    const res = await call(deleteAll, { method: "DELETE", key });
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("GET, POST");
+    expect(res.json.error.allowed_methods).toEqual(["GET", "POST"]);
   });
 
   it("JSON 404 for an unknown /api path", async () => {

@@ -84,6 +84,16 @@ describe("POST /api/leads: bad input", () => {
     expect(data).toEqual([]);
   });
 
+  it("422 when phone or source is missing", async () => {
+    const noPhone = await post({ name: "No Phone", source: "website" });
+    expect(noPhone.status).toBe(422);
+    expect(noPhone.json.error.details).toEqual([{ field: "phone", message: "Required." }]);
+
+    const noSource = await post({ name: "No Source", phone: testPhone(14).input });
+    expect(noSource.status).toBe(422);
+    expect(noSource.json.error.details).toEqual([{ field: "source", message: "Required." }]);
+  });
+
   it("422 for a US number, with a reason", async () => {
     const res = await post({ name: "US Lead", phone: "212-555-0199", source: "website" });
     expect(res.status).toBe(422);

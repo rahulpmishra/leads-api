@@ -125,6 +125,13 @@ describe("createLeadSchema", () => {
     }
   });
 
+  it.each(["phone", "source", "name"])("422 'Required.' when %s is missing", (field) => {
+    const body: Record<string, unknown> = { ...valid };
+    delete body[field];
+    const r = createLeadSchema.safeParse(body);
+    expect(r.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([[field, "Required."]]);
+  });
+
   it("says what the allowed sources are", () => {
     const r = createLeadSchema.safeParse({ ...valid, source: "tiktok" });
     expect(r.error?.issues[0].message).toContain("website, instagram, facebook, phone, referral");
