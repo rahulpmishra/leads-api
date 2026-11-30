@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import { createLeadSchema, normalisePhone, parseBudget, parseInput, readJsonObject } from "@/lib/validation";
+
+describe("normalisePhone", () => {
+  it.each([
+    ["416-555-0199", "+14165550199"],
+    ["(416) 555 0199", "+14165550199"],
+    ["+1 416 555 0199", "+14165550199"],
+    ["1-416-555-0199", "+14165550199"],
+    ["4165550199", "+14165550199"],
+    ["416.555.0199", "+14165550199"],
+    ["  647 555 0142  ", "+16475550142"],
+    ["416-555-0199 ext 22", "+14165550199"], // extension is ignored
+    ["(867) 555-0100", "+18675550100"],
+  ])("accepts %j as %s", (input, expected) => {
+    expect(normalisePhone(input)).toEqual({ ok: true, phone: expected });
+  });
+
+  it("rejects a US number and says why", () => {
+    const r = normalisePhone("212-555-0199");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/Canadian/);
+  });
+
+  it.each(["555-0199", "416-555-019", "+44 20 7946 0958", "call me", "", "4165550199999"])(
+    "rejects %j",
+    (input) => {
+      expect(normalisePhone(input).ok).toBe(false);
+    },
+  );
+});
+
+describe("parseBudget", () => {
+  it.each([
+    [750000, 750000],
+    [750000.4, 750000],
+    ["750000", 750000],
+    ["$750,000", 750000],
+    ["750k", 750000],
+    ["750K", 750000],
+    ["$750k", 750000],
+    ["1.2M", 1200000],
+    ["1.25m", 1250000],
+    ["750 000", 750000],
+    ["CAD 750k", 750000],
+    ["750,000 CAD", 750000],
+    ["2500", 2500], // a monthly rental budget is a real budget too
+  ])("reads %j as %d", (input, expected) => {
+    expect(parseBudget(input)).toEqual({ ok: true, value: expected });
+  });
+
+  it.each([undefined, null, "", "   "])("treats %j as not sent", (input) => {
+    expect(parseBudget(input)).toEqual({ ok: true, value: undefined });
+  });
+
+  it.each(["500k-700k", "-5", -5, 0, "0", "around 700k", "abc", "1.2.3", true, 2_000_000_000, "2000M", Infinity])(
+    "rejects %j",
+    (input) => {
+      expect(parseBudget(input).ok).toBe(false);
+    },
+  );
+});
+
+describe("createLeadSchema", () => {
+  const valid = { name: "Priya Sharma", phone: "(416) 555-0199", source: "instagram" };
+
+  it("normalises a messy but valid lead", () => {
+    const r = createLeadSchema.safeParse({
+      name: "  Priya   Sharma ",
+      phone: "416.555.0199",
+      email: " Priya@Example.COM ",
+      source: " Instagram ",
+      budget: "$750k",
+      looking_for: "3-bed detached in Brampton",
+      notes: "Asked about schools",
+    });
+    expect(r.success).toBe(true);
+    expect(r.data).toEqual({
+      name: "Priya Sharma",
+      phone: "+14165550199",
+      email: "priya@example.com",
+      source: "instagram",
+      budget: 750000,
+      looking_for: "3-bed detached in Brampton",
+      notes: "Asked about schools",
+    });
+  });
+
+  it("treats empty optional fields as not sent", () => {
+    const r = createLeadSchema.safeParse({ ...valid, email: "", budget: "", looking_for: "  ", notes: null });
+    expect(r.success).toBe(true);
+    expect(r.data).toEqual({ name: "Priya Sharma", phone: "+14165550199", source: "instagram" });
+  });
+
+  it("ignores unknown fields and fields the API sets itself", () => {
+    const r = createLeadSchema.safeParse({ ...valid, utm_source: "fb-ad-12", status: "closed_won", id: "x" });
+    expect(r.success).toBe(true);
+    expect(r.data).not.toHaveProperty("utm_source");
+    expect(r.data).not.toHaveProperty("status");
+  });
+
+  it("accepts a phone sent as a number", () => {
+    expect(createLeadSchema.safeParse({ ...valid, phone: 4165550199 }).data?.phone).toBe("+14165550199");
+  });
+
+  it("reports every bad field at once", () => {
+    try {
+      parseInput(createLeadSchema, { phone: "212-555-0199", email: "not-an-email", source: "tiktok", budget: "500k-700k" });
+      expect.unreachable();
+    } catch (err) {
+      expect(err).toMatchObject({ status: 422, code: "validation_failed" });
+      const fields = (err as { details: { field: string }[] }).details.map((d) => d.field).sort();
+      expect(fields).toEqual(["budget", "email", "name", "phone", "source"]);
+    }
+  });
+
+  it("says what the allowed sources are", () => {
+    const r = createLeadSchema.safeParse({ ...valid, source: "tiktok" });
+    expect(r.error?.issues[0].message).toContain("website, instagram, facebook, phone, referral");
+  });
+
+  it("limits text lengths", () => {
+    expect(createLeadSchema.safeParse({ ...valid, name: "x".repeat(201) }).success).toBe(false);
+    expect(createLeadSchema.safeParse({ ...valid, looking_for: "x".repeat(1001) }).success).toBe(false);
+    expect(createLeadSchema.safeParse({ ...valid, notes: "x".repeat(5001) }).success).toBe(false);
+  });
+});
+
+describe("readJsonObject", () => {
+  const req = (body: string) => new Request("http://test", { method: "POST", body });
+
+  it("returns the parsed object", async () => {
+    await expect(readJsonObject(req('{"a":1}'))).resolves.toEqual({ a: 1 });
+  });
+
+  it.each(["{not json", "", "[1,2]", "null", '"text"', "42"])("rejects %j with 400 invalid_json", async (body) => {
+    await expect(readJsonObject(req(body))).rejects.toMatchObject({ status: 400, code: "invalid_json" });
+  });
+});

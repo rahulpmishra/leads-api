@@ -1,0 +1,147 @@
+import { parsePhoneNumberFromString } from "libphonenumber-js";
+import { z } from "zod";
+import { ApiError, type FieldError } from "@/lib/http";
+import { SOURCES } from "@/lib/statuses";
+
+export const MAX_BUDGET = 1_000_000_000;
+
+type Result<T> = { ok: true; value: T } | { ok: false; message: string };
+
+// ---------------------------------------------------------------- phone
+
+export function normalisePhone(input: string): { ok: true; phone: string } | { ok: false; message: string } {
+  const parsed = parsePhoneNumberFromString(input.trim(), "CA");
+  if (!parsed || !parsed.isValid()) {
+    return { ok: false, message: "Must be a valid Canadian phone number, e.g. 416-555-0199." };
+  }
+  if (parsed.country !== "CA") {
+    return { ok: false, message: `Must be a Canadian phone number (this one looks like ${parsed.country ?? "another country"}).` };
+  }
+  return { ok: true, phone: parsed.number }; // E.164, e.g. +14165550199; any extension is dropped
+}
+
+// ---------------------------------------------------------------- budget
+
+const BUDGET_HELP =
+  'Must be one amount in CAD, e.g. 750000, "$750,000", "750k" or "1.2M". Ranges and words are not accepted.';
+
+// Forgiving on format ($, commas, spaces, k/M, "CAD"), strict on meaning: one positive amount, whole dollars.
+export function parseBudget(input: unknown): Result<number | undefined> {
+  if (input === undefined || input === null) return { ok: true, value: undefined };
+
+  let amount: number;
+  if (typeof input === "number") {
+    amount = input;
+  } else if (typeof input === "string") {
+    const cleaned = input
+      .trim()
+      .replace(/^cad\s*/i, "")
+      .replace(/\s*cad$/i, "")
+      .replace(/^\$/, "")
+      .replace(/[,\s]/g, "");
+    if (cleaned === "") return { ok: true, value: undefined };
+    const match = /^(\d+(?:\.\d+)?)([km])?$/i.exec(cleaned);
+    if (!match) return { ok: false, message: BUDGET_HELP };
+    const multiplier = { k: 1_000, m: 1_000_000 }[match[2]?.toLowerCase() ?? ""] ?? 1;
+    amount = Number(match[1]) * multiplier;
+  } else {
+    return { ok: false, message: BUDGET_HELP };
+  }
+
+  if (!Number.isFinite(amount)) return { ok: false, message: BUDGET_HELP };
+  const dollars = Math.round(amount);
+  if (dollars < 1) return { ok: false, message: "Must be more than 0." };
+  if (dollars > MAX_BUDGET) return { ok: false, message: "Must be at most 1,000,000,000." };
+  return { ok: true, value: dollars };
+}
+
+// ---------------------------------------------------------------- request bodies
+
+// Forms send "" or null for fields the person left empty: treat both as "not sent".
+const blankToUndefined = (v: unknown) =>
+  v === null || (typeof v === "string" && v.trim() === "") ? undefined : v;
+
+const optionalText = (max: number) =>
+  z.preprocess(
+    blankToUndefined,
+    z.string({ error: "Must be text." }).trim().max(max, `Must be at most ${max} characters.`).optional(),
+  );
+
+export const createLeadSchema = z.object({
+  name: z
+    .string({ error: (iss) => (iss.input === undefined ? "Required." : "Must be text.") })
+    .trim()
+    .transform((s) => s.replace(/\s+/g, " "))
+    .pipe(z.string().min(1, "Required.").max(200, "Must be at most 200 characters.")),
+
+  phone: z
+    .preprocess(
+      (v) => (typeof v === "number" ? String(v) : v),
+      z.string({ error: (iss) => (iss.input === undefined ? "Required." : "Must be text.") }),
+    )
+    .transform((v, ctx) => {
+      const r = normalisePhone(v);
+      if (!r.ok) {
+        ctx.addIssue({ code: "custom", message: r.message });
+        return z.NEVER;
+      }
+      return r.phone;
+    }),
+
+  email: z.preprocess(
+    blankToUndefined,
+    z
+      .string({ error: "Must be text." })
+      .trim()
+      .toLowerCase()
+      .pipe(z.email("Must be a valid email address.").max(254, "Must be at most 254 characters."))
+      .optional(),
+  ),
+
+  source: z.preprocess(
+    (v) => (typeof v === "string" ? v.trim().toLowerCase() : v),
+    z.enum(SOURCES, {
+      error: (iss) => (iss.input === undefined ? "Required." : `Must be one of: ${SOURCES.join(", ")}.`),
+    }),
+  ),
+
+  budget: z.unknown().transform((v, ctx) => {
+    const r = parseBudget(v);
+    if (!r.ok) {
+      ctx.addIssue({ code: "custom", message: r.message });
+      return z.NEVER;
+    }
+    return r.value;
+  }).optional(),
+
+  looking_for: optionalText(1000),
+  notes: optionalText(5000),
+}); // unknown keys (utm_source, status, id...) are dropped, not rejected
+
+export type CreateLeadInput = z.infer<typeof createLeadSchema>;
+
+// ---------------------------------------------------------------- helpers for routes
+
+export function toFieldErrors(error: z.ZodError): FieldError[] {
+  return error.issues.map((i) => ({ field: i.path.join(".") || "body", message: i.message }));
+}
+
+// Parses a request body against a schema, or throws a 422 listing every field problem.
+export function parseInput<T extends z.ZodType>(schema: T, body: unknown): z.output<T> {
+  const r = schema.safeParse(body);
+  if (!r.success) throw new ApiError(422, "validation_failed", "Some fields are invalid.", toFieldErrors(r.error));
+  return r.data;
+}
+
+export async function readJsonObject(req: Request): Promise<Record<string, unknown>> {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    throw new ApiError(400, "invalid_json", "Body must be valid JSON.");
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new ApiError(400, "invalid_json", "Body must be a JSON object.");
+  }
+  return body as Record<string, unknown>;
+}

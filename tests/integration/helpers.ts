@@ -27,3 +27,29 @@ export async function cleanupTestData(env?: Record<string, string | undefined>) 
   const keys = await sb.from("api_keys").delete().like("name", `${TEST_KEY_PREFIX}%`);
   if (keys.error) throw keys.error;
 }
+
+type Handler = (req: Request, ctx: { params: Promise<any> }) => Promise<Response>;
+
+// Calls a route handler the way Next.js does, and returns status, headers and parsed JSON.
+export async function call(
+  handler: Handler,
+  opts: { method?: string; key?: string; body?: unknown; rawBody?: string; query?: string; params?: object } = {},
+) {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (opts.key) headers["x-api-key"] = opts.key;
+  const body = opts.rawBody ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body));
+  const req = new Request(`http://test/api/leads${opts.query ?? ""}`, { method: opts.method ?? "GET", headers, body });
+  const res = await handler(req, { params: Promise.resolve(opts.params ?? {}) });
+  const text = await res.text();
+  return { status: res.status, headers: res.headers, json: text ? JSON.parse(text) : undefined };
+}
+
+export async function eventsFor(leadId: string) {
+  const { data, error } = await serviceClient()
+    .from("lead_events")
+    .select("type, note, from_status, to_status, data, api_key_name")
+    .eq("lead_id", leadId)
+    .order("id");
+  if (error) throw error;
+  return data;
+}
