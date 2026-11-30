@@ -6,6 +6,7 @@ describe("GET /", () => {
     const res = await GET();
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("application/json");
+    expect(res.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/); // "every response" includes this one
 
     const body = await res.json();
     expect(body.name).toBe("leads-api");

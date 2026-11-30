@@ -116,6 +116,7 @@ Body: `{ "status": "contacted", "note": "Left a voicemail" }`. Send at least one
 - A change the rules don't allow: `409` with the current status and the allowed next statuses.
 - If the status changed between our read and our write (two agents at once), the later request gets a `409` and no change is applied.
 - If both fields are sent and the status change fails, the note is not added either. A request is all-or-nothing.
+- The body is checked before the lead is looked up, so a bad body on an unknown id is a `422`, not a `404`.
 
 ## Duplicates
 
@@ -193,15 +194,17 @@ SQL lives in `supabase/migrations/`.
 
 ## Other routes
 
-- `GET /`: public JSON index with the API name, the endpoint list and a link to the repo. It holds no lead data.
-- `GET /api/cron/keepalive`: called once a day by Vercel Cron with `Authorization: Bearer <CRON_SECRET>`. It runs one tiny query so the free Supabase project isn't paused for inactivity during the review week.
-- Unknown `/api/...` paths return the JSON `404` above.
+- `GET /`: public JSON index with the API name, the endpoint list and a link to the repo. It holds no lead data and needs no key. Like every response, it has an `x-request-id` header.
+- `GET /api/cron/keepalive`: called once a day by Vercel Cron with `Authorization: Bearer <CRON_SECRET>`. It runs one tiny query so the free Supabase project isn't paused for inactivity during the review week. A missing or wrong token gets a `401` (`unauthorized`) in the shared error shape. This route uses the cron secret, not an API key.
+- Unknown `/api/...` paths return the JSON `404` above. The key is checked first there too, so without a key they return `401`.
 
 ## Tests
 
 - `npm test`: unit tests, no database. Phone formats, budget parsing, the transition table, cursor encoding, request validation and error shapes. Also run by GitHub Actions on every push, with a type check.
 - `npm run test:integration`: calls the real route handlers against the Supabase project in `.env.local`. Covers auth failures, every error code, duplicates and fill-blanks, 10 simultaneous submissions of the same phone producing exactly one lead, transitions including the race, and paging through to the end with no repeats. The tests share the reviewers' database, so they follow strict rules: every test phone is `+1 867 555-01xx` (the 555-01xx exchange is reserved for fictional numbers), and every test key is named `test-run-*`. Rows matching either are deleted at the start of each run (leftovers from a crashed run) and again at the end.
-- The integration run also checks the lockdown: the publishable key can't read any table or call `create_lead`.
+- The integration run also checks the lockdown: the publishable key can't read any table or call `create_lead`, and fails outright if that key is missing from `.env.local`.
+- `npm run smoke -- <base-url>`: an end-to-end check of a running API (local or live) against this spec, using `LEADS_API_KEY`. The API has no delete, so instead of adding a lead per run it reuses one permanent lead: **"Smoke Test (automated check)", phone `+19055550142`**, left in status `contacted`. A reviewer listing leads will see it; it is test data.
+- `npm run check-secrets -- --history`: scans every commit for keys and for the real values in `.env.local`. CI runs it on every push.
 
 ## Out of scope (written down, not built)
 

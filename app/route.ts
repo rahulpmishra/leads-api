@@ -11,5 +11,5 @@ export function GET() {
       "PATCH /api/leads/:id",
     ],
     docs: "https://github.com/rahulpmishra/leads-api",
-  });
+  }, { headers: { "x-request-id": crypto.randomUUID() } });
 }
