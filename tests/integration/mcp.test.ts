@@ -54,6 +54,9 @@ describe("MCP endpoint: tools", () => {
     expect(tools.map((t) => t.name).sort()).toEqual(["create_lead", "find_leads", "update_lead"]);
     const find = tools.find((t) => t.name === "find_leads")!;
     expect(find.annotations?.readOnlyHint).toBe(true);
+    // a repeat call adds a timeline event and the note again, so create_lead is not idempotent
+    const create = tools.find((t) => t.name === "create_lead")!;
+    expect(create.annotations?.idempotentHint).not.toBe(true);
   });
 
   it("every tool property has a single JSON Schema type, for strict clients", async () => {

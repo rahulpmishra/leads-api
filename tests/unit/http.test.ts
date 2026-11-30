@@ -80,6 +80,16 @@ describe("route()", () => {
   });
 });
 
+describe("caching", () => {
+  // answers hold phone numbers, so no browser or proxy may keep a copy
+  it("success and error responses say Cache-Control: no-store", async () => {
+    const ok = await route(async () => Response.json({ data: 1 }))(withKey(), ctx);
+    expect(ok.headers.get("cache-control")).toBe("no-store");
+    const unauthorised = await route(async () => Response.json({ data: 1 }))(new Request("http://test/api/leads"), ctx);
+    expect(unauthorised.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
 describe("errorResponse", () => {
   it("a 405 built without allowed_methods still answers, just without an Allow header", async () => {
     const res = errorResponse(new ApiError(405, "method_not_allowed", "Not here."), "rid");

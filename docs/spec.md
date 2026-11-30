@@ -18,6 +18,7 @@ A small real estate team in the GTA gets leads from their website, Instagram, Fa
 - Every `/api/leads` request needs the header `x-api-key`.
 - Success bodies are `{ "data": ... }`. Errors are `{ "error": { ... } }` (see Errors).
 - Every response has an `x-request-id` header. Error bodies repeat it as `request_id`.
+- `/api` responses carry `Cache-Control: no-store`, because they hold phone numbers.
 - Timestamps are ISO-8601 in UTC.
 - String inputs are trimmed. An empty string on an optional field counts as not sent.
 - Free text (`name`, `looking_for`, `notes`, `note`) can't contain control characters other than tabs and newlines, or half an emoji (text cut in the middle of a character). Either is a `422` on that field.
@@ -168,7 +169,7 @@ Shape, always:
 | 409 | `invalid_transition` | The status change isn't allowed from the current status |
 | 409 | `status_conflict` | The status changed while the request was being processed |
 | 422 | `validation_failed` | Valid JSON with bad or missing fields. Every field problem is listed. |
-| 500 | `internal_error` | Anything unexpected. No internals in the body; details go to the server log under the request id. |
+| 500 | `internal_error` | Anything unexpected, including a database call that takes more than 10 seconds. No internals in the body; details go to the server log under the request id. |
 
 Auth is checked before anything else. A request with no key gets `401` even if its body or id is also bad.
 

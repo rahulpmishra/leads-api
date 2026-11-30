@@ -24,7 +24,7 @@ export function errorResponse(err: ApiError, requestId: string): Response {
       request_id: requestId,
     },
   };
-  const headers: Record<string, string> = { "x-request-id": requestId };
+  const headers: Record<string, string> = { "x-request-id": requestId, "cache-control": "no-store" };
   const allowed = err.extra?.allowed_methods;
   if (err.status === 405 && Array.isArray(allowed)) headers.allow = allowed.join(", ");
   return Response.json(body, { status: err.status, headers });
@@ -50,6 +50,8 @@ export function route<P = unknown>(handler: Handler<P>) {
       if (!keyName) throw unauthorized();
       const res = await handler(req, { params: await ctx.params, keyName, requestId });
       res.headers.set("x-request-id", requestId);
+      // answers hold phone numbers: without this the host adds "public, max-age=0"
+      if (!res.headers.has("cache-control")) res.headers.set("cache-control", "no-store");
       return res;
     } catch (err) {
       if (err instanceof ApiError) return errorResponse(err, requestId);

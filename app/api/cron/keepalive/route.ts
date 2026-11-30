@@ -21,5 +21,5 @@ export async function GET(req: Request): Promise<Response> {
     console.error(`[${requestId}] keepalive`, error);
     return errorResponse(new ApiError(500, "internal_error", "Something went wrong on our side."), requestId);
   }
-  return Response.json({ ok: true }, { headers: { "x-request-id": requestId } });
+  return Response.json({ ok: true }, { headers: { "x-request-id": requestId, "cache-control": "no-store" } });
 }

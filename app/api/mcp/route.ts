@@ -54,7 +54,8 @@ function tools(keyName: string, requestId: string) {
             looking_for: z.string().optional().describe('e.g. "3-bed detached in Brampton"'),
             notes: z.string().optional().describe("First note for the agent"),
           }),
-          annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+          // not idempotent: a repeat adds a repeat_submission event and the note again
+          annotations: { readOnlyHint: false, destructiveHint: false },
         },
         async (args) =>
           run(requestId, async () => {
