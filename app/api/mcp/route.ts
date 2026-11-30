@@ -4,7 +4,7 @@
 // which the MCP library checks first (see the spec's MCP section).
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
-import { ApiError, route } from "@/lib/http";
+import { ApiError, logError, route } from "@/lib/http";
 import { createLead, listLeads, updateLead } from "@/lib/leads";
 import { SOURCES, STATUSES } from "@/lib/statuses";
 import { createLeadSchema, parseInput, parseListQuery, updateLeadSchema } from "@/lib/validation";
@@ -22,7 +22,7 @@ async function run(requestId: string, fn: () => Promise<ToolResult>): Promise<To
   } catch (err) {
     const e =
       err instanceof ApiError ? err : new ApiError(500, "internal_error", "Something went wrong on our side.");
-    if (!(err instanceof ApiError)) console.error(`[${requestId}] mcp tool`, err);
+    if (!(err instanceof ApiError)) logError(requestId, "mcp tool", err);
     const error = {
       code: e.code,
       message: e.message,

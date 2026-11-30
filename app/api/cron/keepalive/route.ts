@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
-import { ApiError, errorResponse } from "@/lib/http";
+import { ApiError, errorResponse, logError } from "@/lib/http";
 
 const sha = (s: string) => createHash("sha256").update(s).digest();
 
@@ -18,7 +18,7 @@ export async function GET(req: Request): Promise<Response> {
 
   const { error } = await db().from("leads").select("id").limit(1);
   if (error) {
-    console.error(`[${requestId}] keepalive`, error);
+    logError(requestId, "keepalive", error);
     return errorResponse(new ApiError(500, "internal_error", "Something went wrong on our side."), requestId);
   }
   return Response.json({ ok: true }, { headers: { "x-request-id": requestId, "cache-control": "no-store" } });

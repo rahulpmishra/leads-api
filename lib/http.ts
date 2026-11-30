@@ -30,6 +30,12 @@ export function errorResponse(err: ApiError, requestId: string): Response {
   return Response.json(body, { status: err.status, headers });
 }
 
+// Logs what went wrong without the database's `details`, which can quote the whole row (name, phone, email).
+export function logError(requestId: string, where: string, err: unknown) {
+  const e = (err ?? {}) as { code?: unknown; message?: unknown; stack?: unknown };
+  console.error(`[${requestId}] ${where}`, e.code ?? "", e.message ?? String(err), err instanceof Error ? e.stack : "");
+}
+
 type Handler<P> = (
   req: Request,
   ctx: { params: P; keyName: string; requestId: string },
@@ -55,7 +61,7 @@ export function route<P = unknown>(handler: Handler<P>) {
       return res;
     } catch (err) {
       if (err instanceof ApiError) return errorResponse(err, requestId);
-      console.error(`[${requestId}]`, err);
+      logError(requestId, req.method, err);
       return errorResponse(new ApiError(500, "internal_error", "Something went wrong on our side."), requestId);
     }
   };

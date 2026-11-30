@@ -78,6 +78,20 @@ describe("route()", () => {
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
+
+  // A failed check constraint puts the whole row (name, phone, email) in `details`: keep it out of the logs.
+  it("logs a database error's code and message, not its details", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await route(async () => {
+      throw { code: "23514", message: "new row violates check constraint", details: "Failing row contains (Priya, +14165550199)" };
+    })(withKey(), ctx);
+
+    const logged = JSON.stringify(spy.mock.calls);
+    expect(logged).toContain("23514");
+    expect(logged).toContain("violates check constraint");
+    expect(logged).not.toContain("+14165550199");
+    spy.mockRestore();
+  });
 });
 
 describe("caching", () => {
