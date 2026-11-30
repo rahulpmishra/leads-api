@@ -16,6 +16,9 @@ next-env.d.ts
 supabase/.temp/
 supabase/.branches/
 
+# personal Claude Code settings
+.claude/settings.local.json
+
 # os / editor
 .DS_Store
 Thumbs.db
