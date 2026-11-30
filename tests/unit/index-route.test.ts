@@ -17,5 +17,6 @@ describe("GET /", () => {
       "GET /api/leads/:id",
       "PATCH /api/leads/:id",
     ]);
+    expect(body.mcp).toBe("POST /api/mcp (Streamable HTTP, same x-api-key header)");
   });
 });

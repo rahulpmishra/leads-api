@@ -214,6 +214,19 @@ SQL lives in `supabase/migrations/`.
 - Assigning leads to agents.
 - Filtering by several statuses at once, or by date.
 
-## Planned extra (built last, only if the core is green)
+## MCP endpoint (an extra beyond the brief)
 
-An MCP endpoint at `/api/mcp` with three tools: create a lead, find leads, and update status or add a note. The tools call the same functions as the REST routes and use the same API key check. A voice agent could then file a lead during a call and see whether the caller is already known.
+`/api/mcp` exposes the same operations as tools an AI agent can call. For example, a voice agent on a call can file the lead and learn from `duplicate: true` that the caller has been in touch before.
+
+- Transport: MCP Streamable HTTP (served by `mcp-handler`), stateless.
+- Auth: the same `x-api-key` header and the same check as the REST routes. Without a valid key it returns the REST `401` body. The timeline records the key name, as for REST.
+- Tools, each calling the same `lib/leads.ts` function and validation as its REST route:
+
+| Tool | Same as | Input |
+|---|---|---|
+| `create_lead` | `POST /api/leads` | `name`, `phone`, `source`, optional `email`, `budget`, `looking_for`, `notes` |
+| `find_leads` | `GET /api/leads` | optional `status`, `source`, `limit`, `cursor` |
+| `update_lead` | `PATCH /api/leads/:id` | `id`, optional `status` and/or `note` |
+
+- A successful tool call returns one summary line, then the same JSON the REST route returns. A failure is a tool error (`isError: true`) whose text is the REST error object, field details included.
+- Connect from Claude Code: `claude mcp add --transport http leads https://<base-url>/api/mcp --header "x-api-key: <key>"`.
