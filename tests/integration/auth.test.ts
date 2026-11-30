@@ -36,7 +36,7 @@ describe("database lockdown", () => {
   it("the publishable key cannot read any table", async () => {
     for (const table of ["leads", "lead_events", "api_keys"]) {
       const { data, error } = await anon().from(table).select("*").limit(1);
-      expect(error, `${table} should refuse`).not.toBeNull();
+      expect(error?.code, `${table} should refuse with permission denied`).toBe("42501");
       expect(data).toBeNull();
     }
   });
@@ -47,7 +47,7 @@ describe("database lockdown", () => {
       p_name: "Should Not Exist", p_phone: phone.stored, p_email: null, p_source: "website",
       p_budget: null, p_looking_for: null, p_notes: null, p_api_key_name: "anon",
     });
-    expect(error).not.toBeNull();
+    expect(error?.code).toBe("42501");
 
     const { data } = await serviceClient().from("leads").select("id").eq("phone", phone.stored);
     expect(data).toEqual([]);
