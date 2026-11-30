@@ -20,3 +20,6 @@ supabase/.branches/
 .DS_Store
 Thumbs.db
 *.log
+
+# machine-local npm settings (this checkout lives under a path with "&", which breaks cmd.exe shims)
+.npmrc
