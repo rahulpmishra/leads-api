@@ -151,7 +151,7 @@ x-api-key: {{apiKey}}
 DELETE {{baseUrl}}/api/leads/{{leadId}}
 x-api-key: {{apiKey}}
 
-### 409 invalid_transition: contacted can't jump to closed_won. The body lists allowed_next.
+### 409 invalid_transition: after the PATCH above the lead is contacted, which can't jump to closed_won. The body lists allowed_next.
 PATCH {{baseUrl}}/api/leads/{{leadId}}
 x-api-key: {{apiKey}}
 Content-Type: application/json
