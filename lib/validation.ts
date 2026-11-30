@@ -33,13 +33,13 @@ export function parseBudget(input: unknown): Result<number | undefined> {
   if (typeof input === "number") {
     amount = input;
   } else if (typeof input === "string") {
+    if (input.trim() === "") return { ok: true, value: undefined };
     const cleaned = input
       .trim()
       .replace(/^cad\s*/i, "")
       .replace(/\s*cad$/i, "")
       .replace(/^\$/, "")
       .replace(/[,\s]/g, "");
-    if (cleaned === "") return { ok: true, value: undefined };
     const match = /^(\d+(?:\.\d+)?)([km])?$/i.exec(cleaned);
     if (!match) return { ok: false, message: BUDGET_HELP };
     const multiplier = { k: 1_000, m: 1_000_000 }[match[2]?.toLowerCase() ?? ""] ?? 1;

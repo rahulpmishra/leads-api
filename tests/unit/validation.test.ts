@@ -64,7 +64,7 @@ describe("parseBudget", () => {
     expect(parseBudget(input)).toEqual({ ok: true, value: undefined });
   });
 
-  it.each(["500k-700k", "-5", -5, 0, "0", "around 700k", "abc", "1.2.3", true, 2_000_000_000, "2000M", Infinity])(
+  it.each(["500k-700k", "-5", -5, 0, "0", "around 700k", "abc", "1.2.3", true, 2_000_000_000, "2000M", Infinity, "CAD", "$", " $ ", "CAD $"])(
     "rejects %j",
     (input) => {
       expect(parseBudget(input).ok).toBe(false);
