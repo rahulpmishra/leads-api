@@ -56,6 +56,16 @@ describe("MCP endpoint: tools", () => {
     expect(find.annotations?.readOnlyHint).toBe(true);
   });
 
+  it("every tool property has a single JSON Schema type, for strict clients", async () => {
+    const client = await connect(key);
+    const { tools } = await client.listTools();
+    for (const tool of tools) {
+      for (const [prop, schema] of Object.entries(tool.inputSchema.properties ?? {})) {
+        expect(Array.isArray((schema as { type?: unknown }).type), `${tool.name}.${prop}`).toBe(false);
+      }
+    }
+  });
+
   it("create_lead files a lead through the same code as REST, and recognises a returning caller", async () => {
     const client = await connect(key);
     const phone = testPhone(41);

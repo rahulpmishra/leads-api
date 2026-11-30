@@ -42,7 +42,8 @@ function tools(keyName: string, requestId: string) {
             phone: z.string().describe("Canadian phone number in any format, e.g. 416-555-0199"),
             source: z.enum(SOURCES).describe("Where the lead came from"),
             email: z.string().optional(),
-            budget: z.union([z.number(), z.string()]).optional().describe('CAD, e.g. 750000, "$750k" or "1.2M"'),
+            // text, not number|string: a union becomes type: ["number","string"], which strict clients reject
+            budget: z.string().optional().describe('CAD amount as text, e.g. "750000", "$750k" or "1.2M"'),
             looking_for: z.string().optional().describe('e.g. "3-bed detached in Brampton"'),
             notes: z.string().optional().describe("First note for the agent"),
           }),
