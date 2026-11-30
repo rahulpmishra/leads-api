@@ -330,3 +330,61 @@ describe("control characters", () => {
     expect(createLeadSchema.safeParse({ ...valid, name: "Priya 😀", notes: "🏡" }).success).toBe(true);
   });
 });
+
+// Each limit tested from both sides, so a limit moved by one (or dropped) fails a test.
+describe("limits are exact", () => {
+  const valid = { name: "Priya Sharma", phone: "(416) 555-0199", source: "instagram" };
+  const ok = (body: object) => createLeadSchema.safeParse({ ...valid, ...body }).success;
+
+  it.each(["", "   "])("a name of %j is 'Required.'", (name) => {
+    const r = createLeadSchema.safeParse({ ...valid, name });
+    expect(r.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([["name", "Required."]]);
+  });
+
+  it("name: 200 characters, email: 254 characters", () => {
+    expect(ok({ name: "x".repeat(200) })).toBe(true);
+    expect(ok({ name: "x".repeat(201) })).toBe(false);
+    expect(ok({ email: "a".repeat(242) + "@example.com" })).toBe(true); // 254
+    expect(ok({ email: "a".repeat(243) + "@example.com" })).toBe(false); // 255
+  });
+
+  it("budget: 1,000,000,000 is the last accepted amount, and it matches the database's check", () => {
+    expect(parseBudget(1_000_000_000)).toEqual({ ok: true, value: 1_000_000_000 });
+    expect(parseBudget("1000M")).toEqual({ ok: true, value: 1_000_000_000 });
+    expect(parseBudget(1_000_000_001).ok).toBe(false);
+    expect(parseBudget(0.5)).toEqual({ ok: true, value: 1 });
+    expect(parseBudget(0.4).ok).toBe(false);
+  });
+
+  it("limit: 1 and 100 are accepted; a number too long to read gets the usual message", () => {
+    expect(parseListQuery(new URLSearchParams("limit=1"))).toEqual({ limit: 1 });
+    expect(parseListQuery(new URLSearchParams("limit=100"))).toEqual({ limit: 100 });
+    expect(() => parseListQuery(new URLSearchParams("limit=" + "9".repeat(400)))).toThrow(
+      expect.objectContaining({ details: [{ field: "limit", message: "Must be a whole number from 1 to 100." }] }),
+    );
+  });
+
+  it("cursor: 0 is not a cursor this API makes", () => {
+    expect(decodeCursor(encodeCursor(0))).toBeNull();
+  });
+
+  it("DEL counts as a control character", () => {
+    expect(ok({ notes: "a" + String.fromCharCode(0x7f) })).toBe(false);
+  });
+
+  it("list filters are case-insensitive, like the body fields", () => {
+    expect(parseListQuery(new URLSearchParams("source=Website&status=NEW"))).toEqual({ source: "website", status: "new", limit: 20 });
+  });
+
+  it("a problem with the body as a whole is reported on the field 'body'", () => {
+    expect(() => parseInput(updateLeadSchema, {})).toThrow(
+      expect.objectContaining({ details: [{ field: "body", message: "Send status, note, or both." }] }),
+    );
+  });
+
+  it("an unknown query parameter says which ones exist", () => {
+    expect(() => parseListQuery(new URLSearchParams("staus=new"))).toThrow(
+      expect.objectContaining({ details: [{ field: "staus", message: "Unknown query parameter. Use status, source, limit or cursor." }] }),
+    );
+  });
+});

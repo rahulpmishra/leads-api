@@ -190,7 +190,7 @@ const listQuerySchema = z.strictObject(
     ),
     limit: z
       .string()
-      .regex(/^\d+$/, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`)
+      .regex(/^\d{1,3}$/, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`) // 3 digits: a huge number never reaches zod's own message
       .transform(Number)
       .pipe(
         z

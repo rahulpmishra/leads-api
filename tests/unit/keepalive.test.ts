@@ -31,8 +31,20 @@ describe("GET /api/cron/keepalive", () => {
     },
   );
 
-  it("refuses everything if CRON_SECRET isn't configured", async () => {
-    vi.stubEnv("CRON_SECRET", "");
-    expect((await GET(req("Bearer "))).status).toBe(401);
+  // With no secret set, the expected header would be the text "Bearer undefined" (or "Bearer "). Neither may work.
+  it.each([
+    [undefined, "Bearer undefined"],
+    ["", "Bearer"],
+  ])("refuses everything if CRON_SECRET is %j", async (secret, auth) => {
+    vi.stubEnv("CRON_SECRET", secret);
+    expect((await GET(req(auth))).status).toBe(401);
+    expect(limit).not.toHaveBeenCalled();
+  });
+
+  it("500 in the shared error shape if the database call fails", async () => {
+    limit.mockResolvedValueOnce({ error: { message: "connection reset" } } as never);
+    const res = await GET(req("Bearer a-test-secret-of-32-characters!!"));
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.code).toBe("internal_error");
   });
 });

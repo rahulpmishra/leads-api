@@ -69,9 +69,10 @@ describe("keep-alive cron (real database)", () => {
 describe("timeline is insert-only for the server", () => {
   it("the secret key can't update or delete events", async () => {
     const sb = serviceClient();
-    const upd = await sb.from("lead_events").update({ note: "edited" }).eq("id", 1);
+    // id 0 never exists: if the protection were missing, this test must not destroy a real event
+    const upd = await sb.from("lead_events").update({ note: "edited" }).eq("id", 0);
     expect(upd.error?.code).toBe("42501");
-    const del = await sb.from("lead_events").delete().eq("id", 1);
+    const del = await sb.from("lead_events").delete().eq("id", 0);
     expect(del.error?.code).toBe("42501");
   });
 });
