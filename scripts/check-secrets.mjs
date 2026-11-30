@@ -18,13 +18,15 @@ const PATTERNS = [
 ];
 
 // The real values from the local env files, so secrets with no recognisable shape
-// (the cron secret, the database password) are caught too.
+// (the cron secret, the database password) are caught too. The Supabase URL and project ref aren't
+// secret, but they name the database, so they stay out of the repo as well. (Not every *_URL: the
+// public LEADS_API_URL belongs in examples.)
 const LOCAL_SECRETS = [];
 for (const file of [".env.local", ".env"]) {
   if (!existsSync(file)) continue;
   for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)$/);
-    if (!m || !/SECRET|PASSWORD|KEY|TOKEN/.test(m[1])) continue;
+    if (!m || !/SECRET|PASSWORD|KEY|TOKEN|^SUPABASE_URL$|PROJECT_REF/.test(m[1])) continue;
     const value = m[2].trim().replace(/^(['"])(.*)\1$/, "$2");
     if (value.length >= 8) LOCAL_SECRETS.push([`the value of ${m[1]}`, value]);
   }
