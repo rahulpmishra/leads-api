@@ -36,6 +36,7 @@ const findings = new Set();
 
 // Reports where a secret is, never the secret itself: hook output goes back to the AI.
 function scanLine(line, where) {
+  line = line.replaceAll("\u0000", ""); // a UTF-16 file (PowerShell 5.1's default) is ASCII with NULs between
   for (const [name, value] of LOCAL_SECRETS) if (line.includes(value)) findings.add(`${name} at ${where}`);
   if (line.includes("secret-scan: allow")) return; // false positives only; real values above are never skipped
   for (const [name, pattern] of PATTERNS) if (pattern.test(line)) findings.add(`${name} at ${where}`);
@@ -50,21 +51,26 @@ function scanWorkingTree() {
     readFileSync(file, "utf8").split("\n").forEach((line, i) => scanLine(line, `${file}:${i + 1}`));
   }
   // The staged copy can differ from the file on disk (staged, then edited), so check it as well.
-  for (const line of git("diff", "--cached", "-U0", "--no-color").split("\n")) {
+  for (const line of git("diff", "--cached", "--text", "-U0", "--no-color").split("\n")) {
     if (line.startsWith("+") && !line.startsWith("+++")) scanLine(line, "a staged change");
   }
 }
 
-// Added lines of every commit. A secret that was committed and later deleted is still public once pushed.
+// Added lines of every commit, then every commit message. A secret that was committed and later deleted
+// is still public once pushed. --text: for a file git thinks is binary it would print no lines at all.
 function scanHistory() {
   let commit = "";
   let file = "";
-  for (const line of git("log", "--all", "-m", "-p", "-U0", "--no-color", "--format=commit %h").split("\n")) {
+  for (const line of git("log", "--all", "-m", "-p", "--text", "-U0", "--no-color", "--format=commit %h").split("\n")) {
     if (line.startsWith("commit ")) commit = line.slice(7);
     else if (line.startsWith("+++ b/")) {
       file = line.slice(6);
       if (isEnvFile(file)) findings.add(`env file ${file} in commit ${commit}`);
     } else if (line.startsWith("+")) scanLine(line, `${file} in commit ${commit}`);
+  }
+  for (const line of git("log", "--all", "--format=commit %h%n%B").split("\n")) {
+    if (/^commit [0-9a-f]{7,}$/.test(line)) commit = line.slice(7);
+    else scanLine(line, `the message of commit ${commit}`);
   }
 }
 
