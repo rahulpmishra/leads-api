@@ -1,0 +1,52 @@
+import { createClient } from "@supabase/supabase-js";
+import { describe, expect, inject, it } from "vitest";
+import { authenticate } from "@/lib/auth";
+import { serviceClient, testPhone } from "./helpers";
+
+const keys = inject("testKeys");
+const req = (key?: string) =>
+  new Request("http://test/api/leads", { headers: key ? { "x-api-key": key } : {} });
+
+describe("authenticate (real database)", () => {
+  it("returns the key's name for an active key", async () => {
+    await expect(authenticate(req(keys.active))).resolves.toBe(keys.activeName);
+  });
+
+  it("ignores surrounding whitespace in the header", async () => {
+    await expect(authenticate(req(`  ${keys.active} `))).resolves.toBe(keys.activeName);
+  });
+
+  it("returns null for a revoked key", async () => {
+    await expect(authenticate(req(keys.revoked))).resolves.toBeNull();
+  });
+
+  it("returns null for an unknown key", async () => {
+    await expect(authenticate(req("lk_this_key_does_not_exist"))).resolves.toBeNull();
+  });
+});
+
+describe("database lockdown", () => {
+  const publishable = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const anon = () =>
+    createClient(process.env.SUPABASE_URL!, publishable!, { auth: { persistSession: false } });
+
+  it.skipIf(!publishable)("the publishable key cannot read any table", async () => {
+    for (const table of ["leads", "lead_events", "api_keys"]) {
+      const { data, error } = await anon().from(table).select("*").limit(1);
+      expect(error, `${table} should refuse`).not.toBeNull();
+      expect(data).toBeNull();
+    }
+  });
+
+  it.skipIf(!publishable)("the publishable key cannot call create_lead", async () => {
+    const phone = testPhone(99);
+    const { error } = await anon().rpc("create_lead", {
+      p_name: "Should Not Exist", p_phone: phone.stored, p_email: null, p_source: "website",
+      p_budget: null, p_looking_for: null, p_notes: null, p_api_key_name: "anon",
+    });
+    expect(error).not.toBeNull();
+
+    const { data } = await serviceClient().from("leads").select("id").eq("phone", phone.stored);
+    expect(data).toEqual([]);
+  });
+});

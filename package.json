@@ -2,6 +2,7 @@
   "name": "leads-api",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "One place for a real estate team's leads: REST API on Next.js and Supabase.",
   "engines": {
     "node": ">=20.9"

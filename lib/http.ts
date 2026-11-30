@@ -1,0 +1,55 @@
+import { authenticate } from "@/lib/auth";
+
+export type FieldError = { field: string; message: string };
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details?: FieldError[],
+    public extra?: Record<string, unknown>,
+  ) {
+    super(message);
+  }
+}
+
+export function errorResponse(err: ApiError, requestId: string): Response {
+  const body = {
+    error: {
+      code: err.code,
+      message: err.message,
+      ...(err.details?.length ? { details: err.details } : {}),
+      ...err.extra,
+      request_id: requestId,
+    },
+  };
+  return Response.json(body, { status: err.status, headers: { "x-request-id": requestId } });
+}
+
+type Handler<P> = (
+  req: Request,
+  ctx: { params: P; keyName: string; requestId: string },
+) => Promise<Response>;
+
+// Same 401 for missing, unknown and revoked keys, so a caller can't tell which keys exist.
+const unauthorized = () =>
+  new ApiError(401, "unauthorized", "Missing or invalid API key. Send it in the x-api-key header.");
+
+// Every API route goes through here: request id, API key check first, then one place that maps errors to JSON.
+export function route<P = Record<string, never>>(handler: Handler<P>) {
+  return async (req: Request, ctx: { params: Promise<P> }): Promise<Response> => {
+    const requestId = crypto.randomUUID();
+    try {
+      const keyName = await authenticate(req);
+      if (!keyName) throw unauthorized();
+      const res = await handler(req, { params: await ctx.params, keyName, requestId });
+      res.headers.set("x-request-id", requestId);
+      return res;
+    } catch (err) {
+      if (err instanceof ApiError) return errorResponse(err, requestId);
+      console.error(`[${requestId}]`, err);
+      return errorResponse(new ApiError(500, "internal_error", "Something went wrong on our side."), requestId);
+    }
+  };
+}
