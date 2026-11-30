@@ -123,6 +123,7 @@ for (const query of ["status=bogus", "source=bogus", "limit=0", "limit=101", "li
 expectError("unknown lead id -> 404", await call("GET", `${LEADS}/${crypto.randomUUID()}`), 404, "not_found");
 expectError("id that isn't a UUID -> 404", await call("GET", `${LEADS}/not-a-uuid`), 404, "not_found");
 expectError("unknown /api path -> 404", await call("GET", "/api/nope"), 404, "not_found");
+expectError("DELETE on a lead -> 405 (leads can't be deleted)", await call("DELETE", one), 405, "method_not_allowed");
 
 // --- PATCH is strict
 expectError("PATCH {} -> 422", await call("PATCH", one, { body: {} }), 422, "validation_failed");
