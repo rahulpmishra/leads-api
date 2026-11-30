@@ -10,7 +10,7 @@ REST API for a real estate team's leads. Next.js route handlers on Vercel, Supab
 |---|---|
 | `npm run dev` | Local server on http://localhost:3000. Needs `.env.local` (names are in `.env.example`). |
 | `npm test` | Unit tests. No database. |
-| `npm run test:integration` | Real route handlers against the Supabase project in `.env.local`. |
+| `npm run test:integration` | Real route handlers against the Supabase project in `.env.local`. One run at a time: two runs delete each other's rows. |
 | `npm run typecheck` | Generates Next's route types, then runs `tsc`. |
 | `node scripts/smoke.mjs [base-url]` | Checks a running API against the spec. Safe to repeat: it reuses one labelled lead. |
 | `node scripts/check-secrets.mjs` | Secret scan of everything git could commit. Add `--history` to scan every commit. |

@@ -136,6 +136,18 @@ x-api-key: {{apiKey}}
 GET {{baseUrl}}/api/leads?cursor=!!!
 x-api-key: {{apiKey}}
 
+### 400 invalid_query: unknown source
+GET {{baseUrl}}/api/leads?source=tiktok
+x-api-key: {{apiKey}}
+
+### 400 invalid_query: an unknown parameter (a typo of status) is named, not ignored
+GET {{baseUrl}}/api/leads?staus=new
+x-api-key: {{apiKey}}
+
+### 400 invalid_query: a parameter sent twice
+GET {{baseUrl}}/api/leads?status=new&status=contacted
+x-api-key: {{apiKey}}
+
 ### 404 not_found: no lead with this id
 GET {{baseUrl}}/api/leads/00000000-0000-4000-8000-000000000000
 x-api-key: {{apiKey}}
@@ -150,6 +162,10 @@ x-api-key: {{apiKey}}
 
 ### 405 method_not_allowed: leads can't be deleted
 DELETE {{baseUrl}}/api/leads/{{leadId}}
+x-api-key: {{apiKey}}
+
+### 405 method_not_allowed: the list only takes GET and POST (see the Allow header)
+PUT {{baseUrl}}/api/leads
 x-api-key: {{apiKey}}
 
 ### 409 invalid_transition: after the PATCH above the lead is contacted, which can't jump to closed_won. The body lists allowed_next.
