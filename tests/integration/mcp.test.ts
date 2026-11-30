@@ -147,3 +147,30 @@ describe("MCP endpoint: tools", () => {
     expect(bad.isError).toBe(true);
   });
 });
+
+// The REST twins are strict about unknown fields; the tools must be too, or a typo is silently dropped.
+describe("MCP endpoint: misspelt arguments", () => {
+  it("update_lead names a misspelt field and changes nothing, like PATCH", async () => {
+    const client = await connect(key);
+    const created = await client.callTool({
+      name: "create_lead",
+      arguments: { name: "Typo Check", phone: testPhone(44).input, source: "website" },
+    });
+    const id = json(created).data.id;
+
+    const res = await client.callTool({ name: "update_lead", arguments: { id, status: "contacted", notes: "typo of note" } });
+    expect(res.isError).toBe(true);
+    expect(JSON.parse(text(res)).error).toMatchObject({ code: "validation_failed", details: [{ field: "notes" }] });
+
+    const rest = await call(getLead, { key, params: { id } });
+    expect(rest.json.data.status).toBe("new");
+    expect(rest.json.data.timeline.map((e: { type: string }) => e.type)).toEqual(["created"]);
+  });
+
+  it("find_leads names a misspelt filter instead of returning every lead, like GET", async () => {
+    const client = await connect(key);
+    const res = await client.callTool({ name: "find_leads", arguments: { staus: "new" } });
+    expect(res.isError).toBe(true);
+    expect(JSON.parse(text(res)).error).toMatchObject({ code: "invalid_query", details: [{ field: "staus" }] });
+  });
+});

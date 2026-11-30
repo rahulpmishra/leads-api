@@ -66,7 +66,8 @@ function tools(keyName: string, requestId: string) {
         {
           title: "Find leads",
           description: "List leads newest first, optionally filtered by status and/or source. Pass next_cursor back to get the next page.",
-          inputSchema: z.object({
+          // loose, not z.object: unknown keys must reach parseListQuery, which rejects them like GET does
+          inputSchema: z.looseObject({
             status: z.enum(STATUSES).optional(),
             source: z.enum(SOURCES).optional(),
             limit: z.number().int().optional().describe("1 to 100, default 20"),
@@ -93,7 +94,8 @@ function tools(keyName: string, requestId: string) {
             "Change a lead's status and/or add a note. Allowed moves: new -> contacted/closed_lost, " +
             "contacted -> qualified/closed_lost, qualified -> closed_won/closed_lost, closed_lost -> contacted. " +
             "closed_won is final.",
-          inputSchema: z.object({
+          // loose for the same reason: a misspelt "notes" must reach updateLeadSchema and be named there
+          inputSchema: z.looseObject({
             id: z.string().describe("Lead id (UUID)"),
             status: z.enum(STATUSES).optional(),
             note: z.string().optional(),
