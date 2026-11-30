@@ -1,0 +1,184 @@
+# Leads API: one example per endpoint, then every failure case in docs/spec.md.
+# Open in VS Code with the "REST Client" extension and click "Send Request" above a request.
+#
+# The key is read from a .env file next to this file (gitignored), so it is never typed here:
+#     LEADS_API_KEY=lk_...
+# Send "Create a lead" first. The requests that need a lead id take it from that response.
+
+@baseUrl = http://localhost:3000
+@apiKey = {{$dotenv LEADS_API_KEY}}
+
+# The same number typed two ways. Change both to see a fresh 201.
+@phone = (416) 555-0199
+@samePhone = +1 416.555.0199 ext 22
+
+### Index: public, no key
+GET {{baseUrl}}/
+
+### Create a lead: 201. The messy input comes back normalised (+14165550199, lowercase email, 750000)
+# @name create
+POST {{baseUrl}}/api/leads
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "name": "Priya Sharma",
+  "phone": "{{phone}}",
+  "email": "Priya@Example.com",
+  "source": "Instagram",
+  "budget": "$750k",
+  "looking_for": "3-bed detached in Brampton",
+  "notes": "Asked about schools nearby"
+}
+
+###
+@leadId = {{create.response.body.$.data.id}}
+
+### Same person again: 200, duplicate: true, the same lead. Nothing is overwritten.
+POST {{baseUrl}}/api/leads
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "name": "P. Sharma",
+  "phone": "{{samePhone}}",
+  "source": "facebook",
+  "budget": 900000,
+  "notes": "Filled in the Facebook ad form too",
+  "utm_source": "extra fields like this one are ignored"
+}
+
+### List: newest first, 20 per page
+# @name list
+GET {{baseUrl}}/api/leads
+x-api-key: {{apiKey}}
+
+### List with filters and a page size
+# @name firstPage
+GET {{baseUrl}}/api/leads?status=new&source=instagram&limit=1
+x-api-key: {{apiKey}}
+
+### Next page: same filters plus the cursor from the page before (next_cursor is null on the last page)
+GET {{baseUrl}}/api/leads?status=new&source=instagram&limit=1&cursor={{firstPage.response.body.$.next_cursor}}
+x-api-key: {{apiKey}}
+
+### One lead with its timeline
+GET {{baseUrl}}/api/leads/{{leadId}}
+x-api-key: {{apiKey}}
+
+### Change status and add a note: 200 with the lead and timeline
+PATCH {{baseUrl}}/api/leads/{{leadId}}
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{ "status": "contacted", "note": "Left a voicemail" }
+
+### Add a note only
+PATCH {{baseUrl}}/api/leads/{{leadId}}
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{ "note": "Called back, wants a viewing on Saturday" }
+
+### Same status again: 200, nothing changes, so a retry is harmless
+PATCH {{baseUrl}}/api/leads/{{leadId}}
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{ "status": "contacted" }
+
+###
+# ---------------------------------------------------------------- failures
+
+### 401 unauthorized: no key
+GET {{baseUrl}}/api/leads
+
+### 401 unauthorized: wrong key (same message as no key)
+GET {{baseUrl}}/api/leads
+x-api-key: lk_not_a_real_key
+
+### 400 invalid_json: the body is cut off
+POST {{baseUrl}}/api/leads
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{ "name": "Broken",
+
+### 400 invalid_json: valid JSON, but not an object
+POST {{baseUrl}}/api/leads
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+["not", "an", "object"]
+
+### 422 validation_failed: five problems, all listed (no name, US number, bad email, unknown source, a budget range)
+POST {{baseUrl}}/api/leads
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "phone": "212-555-0100",
+  "email": "not-an-email",
+  "source": "tiktok",
+  "budget": "500k-700k"
+}
+
+### 400 invalid_query: unknown status
+GET {{baseUrl}}/api/leads?status=maybe
+x-api-key: {{apiKey}}
+
+### 400 invalid_query: limit over 100
+GET {{baseUrl}}/api/leads?limit=500
+x-api-key: {{apiKey}}
+
+### 400 invalid_query: a cursor that doesn't decode
+GET {{baseUrl}}/api/leads?cursor=!!!
+x-api-key: {{apiKey}}
+
+### 404 not_found: no lead with this id
+GET {{baseUrl}}/api/leads/00000000-0000-4000-8000-000000000000
+x-api-key: {{apiKey}}
+
+### 404 not_found: an id that isn't a UUID
+GET {{baseUrl}}/api/leads/42
+x-api-key: {{apiKey}}
+
+### 404 not_found: unknown /api path
+GET {{baseUrl}}/api/nope
+x-api-key: {{apiKey}}
+
+### 405 method_not_allowed: leads can't be deleted
+DELETE {{baseUrl}}/api/leads/{{leadId}}
+x-api-key: {{apiKey}}
+
+### 409 invalid_transition: contacted can't jump to closed_won. The body lists allowed_next.
+PATCH {{baseUrl}}/api/leads/{{leadId}}
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{ "status": "closed_won" }
+
+### 422 validation_failed: PATCH is strict, so a misspelt field ("notes") is rejected, not dropped
+PATCH {{baseUrl}}/api/leads/{{leadId}}
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{ "notes": "should be note" }
+
+### 422 validation_failed: PATCH needs status or note
+PATCH {{baseUrl}}/api/leads/{{leadId}}
+x-api-key: {{apiKey}}
+Content-Type: application/json
+
+{}
+
+###
+# 409 status_conflict needs two requests at the same moment, so it can't be shown here.
+# The integration tests cover it (npm run test:integration).
+
+###
+# ---------------------------------------------------------------- owner only
+
+### Keep-alive, called daily by Vercel Cron. Needs CRON_SECRET in the same .env file.
+GET {{baseUrl}}/api/cron/keepalive
+Authorization: Bearer {{$dotenv CRON_SECRET}}
