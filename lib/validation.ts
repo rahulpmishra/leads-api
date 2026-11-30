@@ -135,6 +135,77 @@ export const updateLeadSchema = z
 
 export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
 
+// ---------------------------------------------------------------- list query
+
+export const DEFAULT_PAGE_SIZE = 20;
+export const MAX_PAGE_SIZE = 100;
+
+// The cursor is the internal seq of the last lead on the page, as base64url JSON: {"s":42} -> eyJzIjo0Mn0
+export function encodeCursor(seq: number): string {
+  return Buffer.from(JSON.stringify({ s: seq })).toString("base64url");
+}
+
+export function decodeCursor(cursor: string): number | null {
+  try {
+    const { s } = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    return Number.isSafeInteger(s) && s > 0 ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+const listQuerySchema = z.strictObject(
+  {
+    status: z.preprocess(
+      (v) => (typeof v === "string" ? v.trim().toLowerCase() : v),
+      z.enum(STATUSES, { error: `Must be one of: ${STATUSES.join(", ")}.` }).optional(),
+    ),
+    source: z.preprocess(
+      (v) => (typeof v === "string" ? v.trim().toLowerCase() : v),
+      z.enum(SOURCES, { error: `Must be one of: ${SOURCES.join(", ")}.` }).optional(),
+    ),
+    limit: z
+      .string()
+      .regex(/^\d+$/, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`)
+      .transform(Number)
+      .pipe(
+        z
+          .number()
+          .min(1, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`)
+          .max(MAX_PAGE_SIZE, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`),
+      )
+      .default(DEFAULT_PAGE_SIZE),
+    cursor: z
+      .string()
+      .transform((c, ctx) => {
+        const seq = decodeCursor(c);
+        if (seq === null) {
+          ctx.addIssue({ code: "custom", message: "Not a cursor from this API. Use next_cursor from the previous page." });
+          return z.NEVER;
+        }
+        return seq;
+      })
+      .optional(),
+  },
+  { error: (iss) => (iss.code === "unrecognized_keys" ? "Unknown query parameter." : undefined) },
+);
+
+export type ListQuery = z.infer<typeof listQuerySchema>;
+
+// Bad query parameters are a 400 (the request itself is malformed), unlike body fields (422).
+export function parseListQuery(params: URLSearchParams): ListQuery {
+  const r = listQuerySchema.safeParse(Object.fromEntries(params));
+  if (!r.success) {
+    const details = r.error.issues.flatMap((i) =>
+      i.code === "unrecognized_keys"
+        ? i.keys.map((k) => ({ field: k, message: "Unknown query parameter. Use status, source, limit or cursor." }))
+        : [{ field: i.path.join("."), message: i.message }],
+    );
+    throw new ApiError(400, "invalid_query", "Some query parameters are invalid.", details);
+  }
+  return r.data;
+}
+
 // ---------------------------------------------------------------- helpers for routes
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -81,6 +81,8 @@ Query parameters, all optional:
 | `limit` | Integer 1–100, default 20. Anything else is a `400`. |
 | `cursor` | The `next_cursor` from the previous page. A cursor that doesn't decode is a `400`. |
 
+Any other query parameter is a `400` that names it, so a typo like `?staus=new` doesn't quietly return every lead.
+
 Response `200`:
 
 ```json
@@ -157,7 +159,7 @@ Shape, always:
 | HTTP | `code` | When |
 |---|---|---|
 | 400 | `invalid_json` | Body is not valid JSON, or not a JSON object |
-| 400 | `invalid_query` | Bad `status`, `source`, `limit` or `cursor` on the list endpoint |
+| 400 | `invalid_query` | Bad `status`, `source`, `limit` or `cursor` on the list endpoint, or an unknown query parameter |
 | 401 | `unauthorized` | `x-api-key` missing, unknown or revoked. One message for all three, so callers can't probe which keys exist. |
 | 404 | `not_found` | No lead with that id, or the id isn't a UUID, or an unknown `/api` path |
 | 405 | `method_not_allowed` | A method the path doesn't support (e.g. `DELETE /api/leads/:id`). The `Allow` header and `allowed_methods` list the supported ones. |

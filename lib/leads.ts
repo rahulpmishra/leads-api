@@ -2,7 +2,13 @@
 import { db } from "@/lib/db";
 import { ApiError, notFound } from "@/lib/http";
 import { allowedNext, canTransition, type Source, type Status } from "@/lib/statuses";
-import { isUuid, type CreateLeadInput, type UpdateLeadInput } from "@/lib/validation";
+import {
+  encodeCursor,
+  isUuid,
+  type CreateLeadInput,
+  type ListQuery,
+  type UpdateLeadInput,
+} from "@/lib/validation";
 
 export type Lead = {
   id: string;
@@ -147,4 +153,20 @@ export async function updateLead(
   const lead = await getLead(id);
   if (!lead) throw notFound();
   return lead;
+}
+
+// Newest first, keyset paging on seq: "the next `limit` leads with seq below the cursor".
+// One extra row is fetched to know whether another page exists.
+export async function listLeads(q: ListQuery): Promise<{ data: Lead[]; next_cursor: string | null }> {
+  let query = db().from("leads").select("*").order("seq", { ascending: false }).limit(q.limit + 1);
+  if (q.status) query = query.eq("status", q.status);
+  if (q.source) query = query.eq("source", q.source);
+  if (q.cursor) query = query.lt("seq", q.cursor);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  const rows = data as LeadRow[];
+  const page = rows.slice(0, q.limit);
+  const hasMore = rows.length > q.limit;
+  return { data: page.map(toLead), next_cursor: hasMore ? encodeCursor(page[page.length - 1].seq) : null };
 }

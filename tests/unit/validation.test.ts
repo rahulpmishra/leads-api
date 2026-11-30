@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   createLeadSchema,
+  decodeCursor,
+  encodeCursor,
   isUuid,
   normalisePhone,
   parseBudget,
   parseInput,
+  parseListQuery,
   readJsonObject,
   updateLeadSchema,
 } from "@/lib/validation";
@@ -187,5 +190,50 @@ describe("updateLeadSchema", () => {
 
   it("limits note length", () => {
     expect(updateLeadSchema.safeParse({ note: "x".repeat(5001) }).success).toBe(false);
+  });
+});
+
+describe("cursor", () => {
+  it("round-trips a sequence number", () => {
+    expect(decodeCursor(encodeCursor(42))).toBe(42);
+    expect(encodeCursor(42)).toBe("eyJzIjo0Mn0"); // the example in docs/spec.md
+  });
+
+  it.each(["", "abc", "eyJ4IjoxfQ", encodeCursor(-1), encodeCursor(1.5), "%%%"])("rejects %j", (c) => {
+    expect(decodeCursor(c)).toBeNull();
+  });
+});
+
+describe("parseListQuery", () => {
+  const q = (s: string) => parseListQuery(new URLSearchParams(s));
+
+  it("defaults to 20 per page with no filters", () => {
+    expect(q("")).toEqual({ limit: 20 });
+  });
+
+  it("reads filters, limit and cursor", () => {
+    expect(q(`status=Contacted&source=website&limit=50&cursor=${encodeCursor(9)}`)).toEqual({
+      status: "contacted",
+      source: "website",
+      limit: 50,
+      cursor: 9,
+    });
+  });
+
+  it.each(["limit=0", "limit=101", "limit=abc", "limit=2.5", "status=won", "source=tiktok", "cursor=nope", "staus=new"])(
+    "400 invalid_query for %s",
+    (s) => {
+      expect(() => q(s)).toThrow(expect.objectContaining({ status: 400, code: "invalid_query" }));
+    },
+  );
+
+  it("names the problem parameter", () => {
+    try {
+      q("limit=500&staus=new");
+      expect.unreachable();
+    } catch (err) {
+      const fields = (err as { details: { field: string }[] }).details.map((d) => d.field).sort();
+      expect(fields).toEqual(["limit", "staus"]);
+    }
   });
 });
