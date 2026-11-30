@@ -24,7 +24,9 @@ export function errorResponse(err: ApiError, requestId: string): Response {
       request_id: requestId,
     },
   };
-  return Response.json(body, { status: err.status, headers: { "x-request-id": requestId } });
+  const headers: Record<string, string> = { "x-request-id": requestId };
+  if (err.status === 405) headers.allow = (err.extra?.allowed_methods as string[]).join(", ");
+  return Response.json(body, { status: err.status, headers });
 }
 
 type Handler<P> = (
@@ -32,12 +34,14 @@ type Handler<P> = (
   ctx: { params: P; keyName: string; requestId: string },
 ) => Promise<Response>;
 
+export const notFound = (what = "Lead") => new ApiError(404, "not_found", `${what} not found.`);
+
 // Same 401 for missing, unknown and revoked keys, so a caller can't tell which keys exist.
 const unauthorized = () =>
   new ApiError(401, "unauthorized", "Missing or invalid API key. Send it in the x-api-key header.");
 
 // Every API route goes through here: request id, API key check first, then one place that maps errors to JSON.
-export function route<P = Record<string, never>>(handler: Handler<P>) {
+export function route<P = unknown>(handler: Handler<P>) {
   return async (req: Request, ctx: { params: Promise<P> }): Promise<Response> => {
     const requestId = crypto.randomUUID();
     try {
@@ -52,4 +56,13 @@ export function route<P = Record<string, never>>(handler: Handler<P>) {
       return errorResponse(new ApiError(500, "internal_error", "Something went wrong on our side."), requestId);
     }
   };
+}
+
+// For methods a path doesn't support: the shared error shape instead of Next's empty 405.
+export function methodNotAllowed(allowed: string[]) {
+  return route(async () => {
+    throw new ApiError(405, "method_not_allowed", `Use ${allowed.join(" or ")} on this path.`, undefined, {
+      allowed_methods: allowed,
+    });
+  });
 }

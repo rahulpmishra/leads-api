@@ -122,6 +122,13 @@ export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 
 // ---------------------------------------------------------------- helpers for routes
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Ids that can't be UUIDs are simply "not found": checking first avoids a Postgres cast error (a 500).
+export function isUuid(s: string): boolean {
+  return UUID.test(s);
+}
+
 export function toFieldErrors(error: z.ZodError): FieldError[] {
   return error.issues.map((i) => ({ field: i.path.join(".") || "body", message: i.message }));
 }

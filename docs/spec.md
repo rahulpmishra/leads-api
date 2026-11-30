@@ -160,6 +160,7 @@ Shape, always:
 | 400 | `invalid_query` | Bad `status`, `source`, `limit` or `cursor` on the list endpoint |
 | 401 | `unauthorized` | `x-api-key` missing, unknown or revoked. One message for all three, so callers can't probe which keys exist. |
 | 404 | `not_found` | No lead with that id, or the id isn't a UUID, or an unknown `/api` path |
+| 405 | `method_not_allowed` | A method the path doesn't support (e.g. `DELETE /api/leads/:id`). The `Allow` header and `allowed_methods` list the supported ones. |
 | 409 | `invalid_transition` | The status change isn't allowed from the current status |
 | 409 | `status_conflict` | The status changed while the request was being processed |
 | 422 | `validation_failed` | Valid JSON with bad or missing fields. Every field problem is listed. |

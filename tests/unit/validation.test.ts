@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLeadSchema, normalisePhone, parseBudget, parseInput, readJsonObject } from "@/lib/validation";
+import { createLeadSchema, isUuid, normalisePhone, parseBudget, parseInput, readJsonObject } from "@/lib/validation";
 
 describe("normalisePhone", () => {
   it.each([
@@ -136,4 +136,15 @@ describe("readJsonObject", () => {
   it.each(["{not json", "", "[1,2]", "null", '"text"', "42"])("rejects %j with 400 invalid_json", async (body) => {
     await expect(readJsonObject(req(body))).rejects.toMatchObject({ status: 400, code: "invalid_json" });
   });
+});
+
+describe("isUuid", () => {
+  it("accepts UUIDs in either case", () => {
+    expect(isUuid("6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a1b")).toBe(true);
+    expect(isUuid("6F1C2B9E-3D4A-4B8E-9A51-2C7D8E9F0A1B")).toBe(true);
+  });
+  it.each(["123", "not-a-uuid", "6f1c2b9e-3d4a-4b8e-9a51-2c7d8e9f0a1", "6f1c2b9e3d4a4b8e9a512c7d8e9f0a1b", ""])(
+    "rejects %j",
+    (s) => expect(isUuid(s)).toBe(false),
+  );
 });

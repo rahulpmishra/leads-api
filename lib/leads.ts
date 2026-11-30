@@ -1,7 +1,7 @@
 // The lead operations. REST routes and the MCP tools both call these, so there is one code path.
 import { db } from "@/lib/db";
 import type { Source, Status } from "@/lib/statuses";
-import type { CreateLeadInput } from "@/lib/validation";
+import { isUuid, type CreateLeadInput } from "@/lib/validation";
 
 export type Lead = {
   id: string;
@@ -17,6 +17,19 @@ export type Lead = {
 };
 
 type LeadRow = Lead & { seq: number };
+
+export type TimelineEvent = {
+  id: number;
+  type: "created" | "note" | "status_change" | "repeat_submission";
+  by: string; // name of the API key that made the change
+  at: string;
+  note: string | null;
+  from_status: Status | null;
+  to_status: Status | null;
+  data: Record<string, unknown> | null;
+};
+
+type EventRow = Omit<TimelineEvent, "by" | "at"> & { api_key_name: string; created_at: string };
 
 const iso = (t: string) => new Date(t).toISOString();
 
@@ -54,4 +67,32 @@ export async function createLead(
   if (error) throw error;
   const result = data as { lead: LeadRow; duplicate: boolean };
   return { lead: toLead(result.lead), duplicate: result.duplicate };
+}
+
+function toEvent(row: EventRow): TimelineEvent {
+  return {
+    id: row.id,
+    type: row.type,
+    by: row.api_key_name,
+    at: iso(row.created_at),
+    note: row.note,
+    from_status: row.from_status,
+    to_status: row.to_status,
+    data: row.data,
+  };
+}
+
+// One lead plus its timeline (oldest event first), or null if there's no such lead.
+export async function getLead(id: string): Promise<(Lead & { timeline: TimelineEvent[] }) | null> {
+  if (!isUuid(id)) return null;
+  const { data, error } = await db()
+    .from("leads")
+    .select("*, lead_events(*)")
+    .eq("id", id)
+    .order("id", { referencedTable: "lead_events", ascending: true })
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const { lead_events, ...row } = data as LeadRow & { lead_events: EventRow[] };
+  return { ...toLead(row), timeline: lead_events.map(toEvent) };
 }

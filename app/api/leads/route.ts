@@ -1,4 +1,4 @@
-import { route } from "@/lib/http";
+import { methodNotAllowed, route } from "@/lib/http";
 import { createLead } from "@/lib/leads";
 import { createLeadSchema, parseInput, readJsonObject } from "@/lib/validation";
 
@@ -11,3 +11,7 @@ export const POST = route(async (req, { keyName }) => {
     { status: duplicate ? 200 : 201, headers: duplicate ? {} : { location: `/api/leads/${lead.id}` } },
   );
 });
+
+export const PUT = methodNotAllowed(["GET", "POST"]);
+export const PATCH = PUT;
+export const DELETE = PUT;
