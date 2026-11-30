@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, route } from "@/lib/http";
+import { ApiError, errorResponse, route } from "@/lib/http";
 
 // route() looks up the key in the database; unit tests swap that for a stub
 vi.mock("@/lib/auth", () => ({
@@ -77,5 +77,14 @@ describe("route()", () => {
     expect(JSON.parse(text).error.code).toBe("internal_error");
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("errorResponse", () => {
+  it("a 405 built without allowed_methods still answers, just without an Allow header", async () => {
+    const res = errorResponse(new ApiError(405, "method_not_allowed", "Not here."), "rid");
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBeNull();
+    expect((await res.json()).error.request_id).toBe("rid");
   });
 });

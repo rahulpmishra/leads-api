@@ -41,7 +41,7 @@ type EventRow = Omit<TimelineEvent, "by" | "at"> & { api_key_name: string; creat
 const iso = (t: string) => new Date(t).toISOString();
 
 // Drops the internal seq and returns timestamps as ISO-8601 UTC, whichever way Postgres formatted them.
-export function toLead(row: LeadRow): Lead {
+function toLead(row: LeadRow): Lead {
   return {
     id: row.id,
     name: row.name,

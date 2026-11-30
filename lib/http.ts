@@ -25,7 +25,8 @@ export function errorResponse(err: ApiError, requestId: string): Response {
     },
   };
   const headers: Record<string, string> = { "x-request-id": requestId };
-  if (err.status === 405) headers.allow = (err.extra?.allowed_methods as string[]).join(", ");
+  const allowed = err.extra?.allowed_methods;
+  if (err.status === 405 && Array.isArray(allowed)) headers.allow = allowed.join(", ");
   return Response.json(body, { status: err.status, headers });
 }
 

@@ -45,7 +45,8 @@ export function parseBudget(input: unknown): Result<number | undefined> {
     // A comma only counts as a thousands separator: "750,000" yes; "750000,50" or "1,2M" is a 422.
     const match = /^(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?([km])?$/i.exec(cleaned);
     if (!match) return { ok: false, message: BUDGET_HELP };
-    const multiplier = { k: 1_000, m: 1_000_000 }[match[3]?.toLowerCase() ?? ""] ?? 1;
+    const suffix = match[3]?.toLowerCase();
+    const multiplier = suffix === "k" ? 1_000 : suffix === "m" ? 1_000_000 : 1;
     amount = Number(match[1].replace(/,/g, "") + (match[2] ?? "")) * multiplier;
   } else {
     return { ok: false, message: BUDGET_HELP };
@@ -54,7 +55,7 @@ export function parseBudget(input: unknown): Result<number | undefined> {
   if (!Number.isFinite(amount)) return { ok: false, message: BUDGET_HELP };
   const dollars = Math.round(amount);
   if (dollars < 1) return { ok: false, message: "Must be more than 0." };
-  if (dollars > MAX_BUDGET) return { ok: false, message: "Must be at most 1,000,000,000." };
+  if (dollars > MAX_BUDGET) return { ok: false, message: `Must be at most ${MAX_BUDGET.toLocaleString("en-US")}.` };
   return { ok: true, value: dollars };
 }
 
@@ -178,41 +179,38 @@ export function decodeCursor(cursor: string): number | null {
   }
 }
 
-const listQuerySchema = z.strictObject(
-  {
-    status: z.preprocess(
-      (v) => (typeof v === "string" ? v.trim().toLowerCase() : v),
-      z.enum(STATUSES, { error: `Must be one of: ${STATUSES.join(", ")}.` }).optional(),
-    ),
-    source: z.preprocess(
-      (v) => (typeof v === "string" ? v.trim().toLowerCase() : v),
-      z.enum(SOURCES, { error: `Must be one of: ${SOURCES.join(", ")}.` }).optional(),
-    ),
-    limit: z
-      .string()
-      .regex(/^\d{1,3}$/, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`) // 3 digits: a huge number never reaches zod's own message
-      .transform(Number)
-      .pipe(
-        z
-          .number()
-          .min(1, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`)
-          .max(MAX_PAGE_SIZE, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`),
-      )
-      .default(DEFAULT_PAGE_SIZE),
-    cursor: z
-      .string()
-      .transform((c, ctx) => {
-        const seq = decodeCursor(c);
-        if (seq === null) {
-          ctx.addIssue({ code: "custom", message: "Not a cursor from this API. Use next_cursor from the previous page." });
-          return z.NEVER;
-        }
-        return seq;
-      })
-      .optional(),
-  },
-  { error: (iss) => (iss.code === "unrecognized_keys" ? "Unknown query parameter." : undefined) },
-);
+const listQuerySchema = z.strictObject({
+  status: z.preprocess(
+    (v) => (typeof v === "string" ? v.trim().toLowerCase() : v),
+    z.enum(STATUSES, { error: `Must be one of: ${STATUSES.join(", ")}.` }).optional(),
+  ),
+  source: z.preprocess(
+    (v) => (typeof v === "string" ? v.trim().toLowerCase() : v),
+    z.enum(SOURCES, { error: `Must be one of: ${SOURCES.join(", ")}.` }).optional(),
+  ),
+  limit: z
+    .string()
+    .regex(/^\d{1,3}$/, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`) // 3 digits: a huge number never reaches zod's own message
+    .transform(Number)
+    .pipe(
+      z
+        .number()
+        .min(1, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`)
+        .max(MAX_PAGE_SIZE, `Must be a whole number from 1 to ${MAX_PAGE_SIZE}.`),
+    )
+    .default(DEFAULT_PAGE_SIZE),
+  cursor: z
+    .string()
+    .transform((c, ctx) => {
+      const seq = decodeCursor(c);
+      if (seq === null) {
+        ctx.addIssue({ code: "custom", message: "Not a cursor from this API. Use next_cursor from the previous page." });
+        return z.NEVER;
+      }
+      return seq;
+    })
+    .optional(),
+});
 
 export type ListQuery = z.infer<typeof listQuerySchema>;
 
@@ -248,7 +246,7 @@ export function isUuid(s: string): boolean {
   return UUID.test(s);
 }
 
-export function toFieldErrors(error: z.ZodError): FieldError[] {
+function toFieldErrors(error: z.ZodError): FieldError[] {
   return error.issues.flatMap((i) =>
     i.code === "unrecognized_keys"
       ? i.keys.map((k) => ({ field: k, message: "Unknown field. This endpoint accepts status, note." }))
