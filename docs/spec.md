@@ -229,5 +229,6 @@ SQL lives in `supabase/migrations/`.
 | `find_leads` | `GET /api/leads` | optional `status`, `source`, `limit`, `cursor` |
 | `update_lead` | `PATCH /api/leads/:id` | `id`, optional `status` and/or `note` |
 
-- A successful tool call returns one summary line, then the same JSON the REST route returns. A failure is a tool error (`isError: true`) whose text is the REST error object, field details included.
+- A successful tool call returns one summary line, then the same JSON the REST route returns. A failure is a tool error (`isError: true`). When our validation or the lead rules refuse the call, its text is the REST error object, with field details and `request_id`. Arguments that break the tool's own input schema (a missing `name`, a wrong type, a value not in the list) are refused earlier by the MCP library, in its own wording, which names the field.
+- The tool schemas are slightly stricter than REST: `budget` is text (`"750000"`, `"$750k"`), `source` and `status` must be lowercase, and an optional argument is left out rather than sent as `null`.
 - Connect from Claude Code: `claude mcp add --transport http leads https://<base-url>/api/mcp --header "x-api-key: <key>"`.

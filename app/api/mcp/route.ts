@@ -1,6 +1,7 @@
 // MCP endpoint: the same lead operations as the REST API, as tools an AI agent can call
 // (for example a voice agent filing a lead during a call). Same x-api-key check, same
-// validation, same lib/leads.ts functions: there is no second code path.
+// lib/validation.ts checks and lib/leads.ts functions. Each tool also has its own input schema,
+// which the MCP library checks first (see the spec's MCP section).
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
 import { ApiError, route } from "@/lib/http";
@@ -22,7 +23,13 @@ async function run(requestId: string, fn: () => Promise<ToolResult>): Promise<To
     const e =
       err instanceof ApiError ? err : new ApiError(500, "internal_error", "Something went wrong on our side.");
     if (!(err instanceof ApiError)) console.error(`[${requestId}] mcp tool`, err);
-    const error = { code: e.code, message: e.message, ...(e.details?.length ? { details: e.details } : {}), ...e.extra };
+    const error = {
+      code: e.code,
+      message: e.message,
+      ...(e.details?.length ? { details: e.details } : {}),
+      ...e.extra,
+      request_id: requestId,
+    };
     return { isError: true, content: [{ type: "text", text: JSON.stringify({ error }) }] };
   }
 }

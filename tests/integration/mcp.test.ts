@@ -101,7 +101,18 @@ describe("MCP endpoint: tools", () => {
     expect(JSON.parse(text(res)).error).toMatchObject({
       code: "validation_failed",
       details: [{ field: "phone", message: expect.stringMatching(/Canadian/) }],
+      request_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
+  });
+
+  // Arguments that break the tool's own schema are refused by the MCP library first, in its wording.
+  it("a missing required argument is a tool error from the MCP library, naming the field", async () => {
+    const client = await connect(key);
+    const res = await client.callTool({ name: "create_lead", arguments: { phone: "416-555-0199", source: "phone" } });
+    expect(res.isError).toBe(true);
+    expect(text(res)).toBe(
+      "Input validation error: Invalid arguments for tool create_lead: name: Invalid input: expected string, received undefined",
+    );
   });
 
   it("update_lead moves the status and adds a note; a bad move is a tool error with allowed_next", async () => {
