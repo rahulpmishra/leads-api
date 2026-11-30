@@ -1,5 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { allowedNext, canTransition, STATUSES, type Status } from "@/lib/statuses";
+import { allowedNext, canTransition, SOURCES, STATUSES, type Status } from "@/lib/statuses";
 
 // The agreed table, written out in full so any change to lib/statuses.ts shows up here.
 const expected: Record<Status, Status[]> = {
@@ -32,4 +33,22 @@ describe("status transitions", () => {
     expect(canTransition("new", "closed_won")).toBe(false);
     expect(canTransition("new", "qualified")).toBe(false);
   });
+});
+
+// The same lists live in the database's check constraints. A value added in only one place
+// would pass validation and then fail in the database as a 500.
+describe("lib/statuses.ts matches the check constraints in supabase/migrations", () => {
+  const sql = readdirSync("supabase/migrations")
+    .sort()
+    .map((f) => readFileSync(`supabase/migrations/${f}`, "utf8"))
+    .join("\n");
+
+  // the values in the newest "<column> in ('a', 'b', ...)"
+  const allowedInSql = (column: string) => {
+    const lists = [...sql.matchAll(new RegExp(String.raw`\b${column} in \(([^)]*)\)`, "g"))];
+    return [...lists.at(-1)![1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  };
+
+  it("sources", () => expect(allowedInSql("source")).toEqual([...SOURCES]));
+  it("statuses", () => expect(allowedInSql("status")).toEqual([...STATUSES]));
 });
