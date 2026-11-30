@@ -242,3 +242,28 @@ describe("parseListQuery", () => {
     }
   });
 });
+
+describe("control characters", () => {
+  const valid = { name: "Priya Sharma", phone: "(416) 555-0199", source: "instagram" };
+  const fieldsOf = (r: { error?: { issues: { path: PropertyKey[] }[] } }) =>
+    r.error?.issues.map((i) => i.path.join("."));
+
+  // Postgres text can't hold \u0000: without this check it reached the database and came back as a 500.
+  it.each([
+    ["name", { ...valid, name: "Nul\u0000Name" }],
+    ["looking_for", { ...valid, looking_for: "condo\u0000" }],
+    ["notes", { ...valid, notes: "a\u0000b" }],
+    ["notes", { ...valid, notes: "bell\u0007" }],
+    ["email", { ...valid, email: "a\u0000@example.com" }],
+  ])("422 on %s", (field, body) => {
+    expect(fieldsOf(createLeadSchema.safeParse(body))).toEqual([field]);
+  });
+
+  it("a PATCH note with NUL is a 422", () => {
+    expect(fieldsOf(updateLeadSchema.safeParse({ note: "x\u0000" }))).toEqual(["note"]);
+  });
+
+  it("newlines and tabs in notes are fine", () => {
+    expect(createLeadSchema.safeParse({ ...valid, notes: "line 1\nline 2\r\n\tindented" }).success).toBe(true);
+  });
+});

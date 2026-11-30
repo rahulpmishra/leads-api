@@ -141,3 +141,11 @@ describe("POST /api/leads: duplicates", () => {
     expect(events.filter((e) => e.type === "repeat_submission")).toHaveLength(9);
   });
 });
+
+describe("POST /api/leads: characters Postgres can't store", () => {
+  it("422, not 500, for a NUL in the name", async () => {
+    const res = await post({ name: "Nul\u0000Name", phone: testPhone(13).input, source: "website" });
+    expect(res.status).toBe(422);
+    expect(res.json.error.details[0].field).toBe("name");
+  });
+});

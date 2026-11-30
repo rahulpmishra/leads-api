@@ -57,6 +57,12 @@ export function parseBudget(input: unknown): Result<number | undefined> {
 
 // ---------------------------------------------------------------- request bodies
 
+// Control characters other than tab and newlines. Postgres text can't store \u0000 at all,
+// and the rest are never meant to be in a name or a note.
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+const noControlChars = (s: string) => !CONTROL_CHARS.test(s);
+const CONTROL_MESSAGE = "Must not contain control characters.";
+
 // Forms send "" or null for fields the person left empty: treat both as "not sent".
 const blankToUndefined = (v: unknown) =>
   v === null || (typeof v === "string" && v.trim() === "") ? undefined : v;
@@ -64,7 +70,12 @@ const blankToUndefined = (v: unknown) =>
 const optionalText = (max: number) =>
   z.preprocess(
     blankToUndefined,
-    z.string({ error: "Must be text." }).trim().max(max, `Must be at most ${max} characters.`).optional(),
+    z
+      .string({ error: "Must be text." })
+      .trim()
+      .max(max, `Must be at most ${max} characters.`)
+      .refine(noControlChars, CONTROL_MESSAGE)
+      .optional(),
   );
 
 export const createLeadSchema = z.object({
@@ -72,7 +83,13 @@ export const createLeadSchema = z.object({
     .string({ error: (iss) => (iss.input === undefined ? "Required." : "Must be text.") })
     .trim()
     .transform((s) => s.replace(/\s+/g, " "))
-    .pipe(z.string().min(1, "Required.").max(200, "Must be at most 200 characters.")),
+    .pipe(
+      z
+        .string()
+        .min(1, "Required.")
+        .max(200, "Must be at most 200 characters.")
+        .refine(noControlChars, CONTROL_MESSAGE),
+    ),
 
   phone: z
     .preprocess(
