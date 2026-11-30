@@ -82,7 +82,7 @@ Query parameters, all optional:
 | `limit` | Integer 1–100, default 20. Anything else is a `400`. |
 | `cursor` | The `next_cursor` from the previous page. A cursor that doesn't decode is a `400`. |
 
-An empty value (`?status=`) counts as not sent, so `?status=&source=&limit=&cursor=` returns the first page unfiltered. Any other query parameter is a `400` that names it, so a typo like `?staus=new` doesn't quietly return every lead.
+An empty value (`?status=`) counts as not sent, so `?status=&source=&limit=&cursor=` returns the first page unfiltered. Any other query parameter is a `400` that names it, so a typo like `?staus=new` doesn't quietly return every lead. So is a parameter sent twice (`?status=new&status=contacted`).
 
 Response `200`:
 
@@ -161,7 +161,7 @@ Shape, always:
 | HTTP | `code` | When |
 |---|---|---|
 | 400 | `invalid_json` | Body is not valid JSON, or not a JSON object |
-| 400 | `invalid_query` | Bad `status`, `source`, `limit` or `cursor` on the list endpoint, or an unknown query parameter |
+| 400 | `invalid_query` | Bad `status`, `source`, `limit` or `cursor` on the list endpoint, or an unknown or repeated query parameter |
 | 401 | `unauthorized` | `x-api-key` missing, unknown or revoked. One message for all three, so callers can't probe which keys exist. |
 | 404 | `not_found` | No lead with that id, or the id isn't a UUID, or an unknown `/api` path |
 | 405 | `method_not_allowed` | A method the path doesn't support (e.g. `DELETE /api/leads/:id`). The `Allow` header and `allowed_methods` list the supported ones. |

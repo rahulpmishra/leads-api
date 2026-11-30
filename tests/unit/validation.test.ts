@@ -196,8 +196,14 @@ describe("updateLeadSchema", () => {
     expect(updateLeadSchema.parse({ status: " Qualified ", note: "x" })).toEqual({ status: "qualified", note: "x" });
   });
 
-  it.each([{}, { note: "" }, { note: "   " }, { status: null }])("422 when there is nothing to do: %j", (body) => {
+  it.each([{}, { note: "" }, { note: "   " }, { status: null }, { status: "" }])("422 when there is nothing to do: %j", (body) => {
     expect(() => parseInput(updateLeadSchema, body)).toThrow(expect.objectContaining({ status: 422 }));
+    expect(updateLeadSchema.safeParse(body).error?.issues.map((i) => i.message)).toEqual(["Send status, note, or both."]);
+  });
+
+  it("an empty status counts as not sent, like every other optional field", () => {
+    expect(updateLeadSchema.parse({ status: "", note: "x" })).toEqual({ note: "x" });
+    expect(updateLeadSchema.parse({ status: "  ", note: "x" })).toEqual({ note: "x" });
   });
 
   it("names an unknown field instead of dropping it", () => {
@@ -269,6 +275,21 @@ describe("parseListQuery", () => {
       const fields = (err as { details: { field: string }[] }).details.map((d) => d.field).sort();
       expect(fields).toEqual(["limit", "staus"]);
     }
+  });
+
+  // Keeping the last value silently would hand the caller a list they didn't ask for.
+  it("400 naming a parameter sent twice", () => {
+    try {
+      q("status=new&status=contacted");
+      expect.unreachable();
+    } catch (err) {
+      expect(err).toMatchObject({
+        status: 400,
+        code: "invalid_query",
+        details: [{ field: "status", message: "Sent more than once. Send each parameter once." }],
+      });
+    }
+    expect(q("status=&status=new")).toEqual({ status: "new", limit: 20 }); // an empty one counts as not sent
   });
 });
 

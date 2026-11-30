@@ -145,7 +145,10 @@ export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 export const updateLeadSchema = z
   .strictObject({
     status: z.preprocess(
-      (v) => (typeof v === "string" ? v.trim().toLowerCase() : v === null ? undefined : v),
+      (v) => {
+        const sent = blankToUndefined(v);
+        return typeof sent === "string" ? sent.trim().toLowerCase() : sent;
+      },
       z.enum(STATUSES, { error: `Must be one of: ${STATUSES.join(", ")}.` }).optional(),
     ),
     note: optionalText(5000),
@@ -217,6 +220,13 @@ export type ListQuery = z.infer<typeof listQuerySchema>;
 export function parseListQuery(params: URLSearchParams): ListQuery {
   // an empty value (?status=) means "not sent", like an empty optional field in a body
   const sent = [...params].filter(([, v]) => v.trim() !== "");
+  // ?status=new&status=contacted is refused like a typo, rather than quietly keeping the last one
+  const names = sent.map(([k]) => k);
+  const repeated = [...new Set(names.filter((k, i) => names.indexOf(k) !== i))];
+  if (repeated.length > 0) {
+    const details = repeated.map((field) => ({ field, message: "Sent more than once. Send each parameter once." }));
+    throw new ApiError(400, "invalid_query", "Some query parameters are invalid.", details);
+  }
   const r = listQuerySchema.safeParse(Object.fromEntries(sent));
   if (!r.success) {
     const details = r.error.issues.flatMap((i) =>
