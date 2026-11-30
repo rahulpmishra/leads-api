@@ -6,3 +6,22 @@ export type Source = (typeof SOURCES)[number];
 
 export const STATUSES = ["new", "contacted", "qualified", "closed_won", "closed_lost"] as const;
 export type Status = (typeof STATUSES)[number];
+
+// Allowed status changes. Forward one step at a time; any open lead can be lost;
+// a lost lead can be reopened; a won lead is final. Setting the current status again is a no-op
+// handled by the API, so it is not listed here.
+export const TRANSITIONS: Record<Status, readonly Status[]> = {
+  new: ["contacted", "closed_lost"],
+  contacted: ["qualified", "closed_lost"],
+  qualified: ["closed_won", "closed_lost"],
+  closed_lost: ["contacted"],
+  closed_won: [],
+};
+
+export function allowedNext(from: Status): Status[] {
+  return [...TRANSITIONS[from]];
+}
+
+export function canTransition(from: Status, to: Status): boolean {
+  return TRANSITIONS[from].includes(to);
+}

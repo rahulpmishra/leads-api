@@ -1,7 +1,7 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { z } from "zod";
 import { ApiError, type FieldError } from "@/lib/http";
-import { SOURCES } from "@/lib/statuses";
+import { SOURCES, STATUSES } from "@/lib/statuses";
 
 export const MAX_BUDGET = 1_000_000_000;
 
@@ -120,6 +120,21 @@ export const createLeadSchema = z.object({
 
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 
+// PATCH is strict: a typo like "notes" or "stauts" is reported, not silently dropped.
+export const updateLeadSchema = z
+  .strictObject({
+    status: z.preprocess(
+      (v) => (typeof v === "string" ? v.trim().toLowerCase() : v === null ? undefined : v),
+      z.enum(STATUSES, { error: `Must be one of: ${STATUSES.join(", ")}.` }).optional(),
+    ),
+    note: optionalText(5000),
+  })
+  .refine((b) => b.status !== undefined || b.note !== undefined, {
+    message: "Send status, note, or both.",
+  });
+
+export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
+
 // ---------------------------------------------------------------- helpers for routes
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -130,7 +145,11 @@ export function isUuid(s: string): boolean {
 }
 
 export function toFieldErrors(error: z.ZodError): FieldError[] {
-  return error.issues.map((i) => ({ field: i.path.join(".") || "body", message: i.message }));
+  return error.issues.flatMap((i) =>
+    i.code === "unrecognized_keys"
+      ? i.keys.map((k) => ({ field: k, message: "Unknown field. This endpoint accepts status, note." }))
+      : [{ field: i.path.join(".") || "body", message: i.message }],
+  );
 }
 
 // Parses a request body against a schema, or throws a 422 listing every field problem.

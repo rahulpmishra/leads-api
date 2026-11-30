@@ -1,7 +1,8 @@
 // The lead operations. REST routes and the MCP tools both call these, so there is one code path.
 import { db } from "@/lib/db";
-import type { Source, Status } from "@/lib/statuses";
-import { isUuid, type CreateLeadInput } from "@/lib/validation";
+import { ApiError, notFound } from "@/lib/http";
+import { allowedNext, canTransition, type Source, type Status } from "@/lib/statuses";
+import { isUuid, type CreateLeadInput, type UpdateLeadInput } from "@/lib/validation";
 
 export type Lead = {
   id: string;
@@ -95,4 +96,55 @@ export async function getLead(id: string): Promise<(Lead & { timeline: TimelineE
   if (!data) return null;
   const { lead_events, ...row } = data as LeadRow & { lead_events: EventRow[] };
   return { ...toLead(row), timeline: lead_events.map(toEvent) };
+}
+
+// Changes status and/or adds a note. The transition rules are checked here (lib/statuses.ts);
+// update_lead then applies the change only if the status is still the one we read, so two
+// agents updating at once can't both win.
+export async function updateLead(
+  id: string,
+  input: UpdateLeadInput,
+  keyName: string,
+): Promise<Lead & { timeline: TimelineEvent[] }> {
+  if (!isUuid(id)) throw notFound();
+  const { data: current, error } = await db().from("leads").select("status").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!current) throw notFound();
+
+  const from = current.status as Status;
+  if (input.status && input.status !== from && !canTransition(from, input.status)) {
+    throw new ApiError(
+      409,
+      "invalid_transition",
+      `Can't move a lead from ${from} to ${input.status}.`,
+      undefined,
+      { current_status: from, allowed_next: allowedNext(from) },
+    );
+  }
+
+  const { data: result, error: rpcError } = await db().rpc("update_lead", {
+    p_id: id,
+    p_expected_status: from,
+    p_new_status: input.status ?? null,
+    p_note: input.note ?? null,
+    p_api_key_name: keyName,
+  });
+  if (rpcError) throw rpcError;
+
+  const r = result as { result: "ok" | "not_found" | "status_conflict"; lead?: LeadRow };
+  if (r.result === "not_found") throw notFound();
+  if (r.result === "status_conflict") {
+    const now = r.lead!.status;
+    throw new ApiError(
+      409,
+      "status_conflict",
+      `The lead's status changed to ${now} while this request was being handled. Reload it and try again.`,
+      undefined,
+      { current_status: now, allowed_next: allowedNext(now) },
+    );
+  }
+
+  const lead = await getLead(id);
+  if (!lead) throw notFound();
+  return lead;
 }

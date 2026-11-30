@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createLeadSchema, isUuid, normalisePhone, parseBudget, parseInput, readJsonObject } from "@/lib/validation";
+import {
+  createLeadSchema,
+  isUuid,
+  normalisePhone,
+  parseBudget,
+  parseInput,
+  readJsonObject,
+  updateLeadSchema,
+} from "@/lib/validation";
 
 describe("normalisePhone", () => {
   it.each([
@@ -147,4 +155,37 @@ describe("isUuid", () => {
     "rejects %j",
     (s) => expect(isUuid(s)).toBe(false),
   );
+});
+
+describe("updateLeadSchema", () => {
+  it("accepts status, note or both", () => {
+    expect(updateLeadSchema.parse({ status: "contacted" })).toEqual({ status: "contacted" });
+    expect(updateLeadSchema.parse({ note: " Left a voicemail " })).toEqual({ note: "Left a voicemail" });
+    expect(updateLeadSchema.parse({ status: " Qualified ", note: "x" })).toEqual({ status: "qualified", note: "x" });
+  });
+
+  it.each([{}, { note: "" }, { note: "   " }, { status: null }])("422 when there is nothing to do: %j", (body) => {
+    expect(() => parseInput(updateLeadSchema, body)).toThrow(expect.objectContaining({ status: 422 }));
+  });
+
+  it("names an unknown field instead of dropping it", () => {
+    try {
+      parseInput(updateLeadSchema, { notes: "typo of note", stauts: "contacted" });
+      expect.unreachable();
+    } catch (err) {
+      const details = (err as { details: { field: string; message: string }[] }).details;
+      // both typos are named; "body: Send status, note, or both." may follow, which is also true here
+      expect(details.map((d) => d.field)).toEqual(expect.arrayContaining(["notes", "stauts"]));
+      expect(details[0].message).toMatch(/status, note/);
+    }
+  });
+
+  it("lists the valid statuses for a bad one", () => {
+    const r = updateLeadSchema.safeParse({ status: "won" });
+    expect(r.error?.issues[0].message).toContain("new, contacted, qualified, closed_won, closed_lost");
+  });
+
+  it("limits note length", () => {
+    expect(updateLeadSchema.safeParse({ note: "x".repeat(5001) }).success).toBe(false);
+  });
 });
