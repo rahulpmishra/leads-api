@@ -291,6 +291,14 @@ describe("parseListQuery", () => {
     }
     expect(q("status=&status=new")).toEqual({ status: "new", limit: 20 }); // an empty one counts as not sent
   });
+
+  it("an unknown parameter is a 400 even with an empty value, so ?staus= doesn't return every lead", () => {
+    expect(() => q("staus=")).toThrow(expect.objectContaining({ status: 400, details: [expect.objectContaining({ field: "staus" })] }));
+  });
+
+  it("values are trimmed, like every other string input", () => {
+    expect(q(`limit=%2020%20&cursor=%20${encodeCursor(9)}`)).toEqual({ limit: 20, cursor: 9 });
+  });
 });
 
 describe("control characters", () => {

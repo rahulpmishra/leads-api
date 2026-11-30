@@ -84,7 +84,7 @@ Query parameters, all optional:
 | `limit` | Integer 1–100, default 20. Anything else is a `400`. |
 | `cursor` | The `next_cursor` from the previous page. A cursor that doesn't decode is a `400`. |
 
-An empty value (`?status=`) counts as not sent, so `?status=&source=&limit=&cursor=` returns the first page unfiltered. Any other query parameter is a `400` that names it, so a typo like `?staus=new` doesn't quietly return every lead. So is a parameter sent twice (`?status=new&status=contacted`).
+An empty value (`?status=`) counts as not sent, so `?status=&source=&limit=&cursor=` returns the first page unfiltered. Values are trimmed. Any other query parameter, even with an empty value, is a `400` that names it, so a typo like `?staus=new` doesn't quietly return every lead. So is a parameter sent twice (`?status=new&status=contacted`).
 
 Response `200`:
 

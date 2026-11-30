@@ -217,7 +217,11 @@ export type ListQuery = z.infer<typeof listQuerySchema>;
 // Bad query parameters are a 400 (the request itself is malformed), unlike body fields (422).
 export function parseListQuery(params: URLSearchParams): ListQuery {
   // an empty value (?status=) means "not sent", like an empty optional field in a body
-  const sent = [...params].filter(([, v]) => v.trim() !== "");
+  // values are trimmed; an unknown name is kept even when empty, so ?staus= is still reported
+  const known = Object.keys(listQuerySchema.shape);
+  const sent = [...params]
+    .map(([k, v]) => [k, v.trim()] as const)
+    .filter(([k, v]) => v !== "" || !known.includes(k));
   // ?status=new&status=contacted is refused like a typo, rather than quietly keeping the last one
   const names = sent.map(([k]) => k);
   const repeated = [...new Set(names.filter((k, i) => names.indexOf(k) !== i))];
