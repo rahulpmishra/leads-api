@@ -1,0 +1,22 @@
+# secrets: every env file stays local, only the names template is committed
+.env*
+!.env.example
+
+# dependencies and build output
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# deployment link (contains project ids)
+.vercel/
+supabase/.temp/
+supabase/.branches/
+
+# os / editor
+.DS_Store
+Thumbs.db
+*.log
