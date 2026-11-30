@@ -24,6 +24,7 @@ REST API for a real estate team's leads. Next.js route handlers on Vercel, Supab
 | `docs/ai-log.md` | What the AI got wrong and what changed |
 | `app/api/leads/route.ts` | `POST /api/leads`, `GET /api/leads` |
 | `app/api/leads/[id]/route.ts` | `GET /api/leads/:id`, `PATCH /api/leads/:id` |
+| `app/api/mcp/route.ts` | MCP endpoint: tools `create_lead`, `find_leads`, `update_lead` over the same `lib/` functions, each with its own input schema |
 | `app/api/[...path]/route.ts` | JSON `404` for any other `/api` path |
 | `app/api/cron/keepalive/route.ts` | Daily keep-alive, scheduled in `vercel.json`, so the free database isn't paused |
 | `lib/http.ts` | `route()`: request id, API key check, one place that turns errors into JSON |
@@ -41,7 +42,7 @@ REST API for a real estate team's leads. Next.js route handlers on Vercel, Supab
 
 - Behaviour and `docs/spec.md` change in the same commit. If they disagree, that is a bug.
 - Tests first. One slice per commit.
-- Every handler is wrapped in `route()` from `lib/http.ts`. Failures are thrown as `ApiError`. No route builds its own error JSON.
+- Every handler is wrapped in `route()` from `lib/http.ts`. Failures are thrown as `ApiError`. No REST route builds its own error JSON; the MCP route turns the same `ApiError` into a tool error.
 - A write that touches two tables goes through a SQL function, so it is one transaction.
 - A schema change is a new migration file. Don't edit a migration that has been applied.
 - `SUPABASE_SECRET_KEY` is server only and never gets a `NEXT_PUBLIC_` prefix. Don't read or print `.env.local`.
@@ -54,11 +55,11 @@ REST API for a real estate team's leads. Next.js route handlers on Vercel, Supab
 
 | Change | Files |
 |---|---|
-| Add a status or a transition | `lib/statuses.ts`, a migration for the check constraint, the table in `docs/spec.md`, `tests/unit/statuses.test.ts` |
-| Add a lead source | `lib/statuses.ts`, a migration for the check constraint, the spec |
-| Add a lead field | A migration (column and `create_lead`), `lib/validation.ts`, `Lead` and `toLead` in `lib/leads.ts`, the spec |
-| Add a list filter | `listQuerySchema` in `lib/validation.ts`, `listLeads` in `lib/leads.ts`, an index in a migration, the spec |
-| Change the page size | `DEFAULT_PAGE_SIZE` and `MAX_PAGE_SIZE` in `lib/validation.ts`, the spec |
+| Add a status or a transition | `lib/statuses.ts`, a migration for the check constraint, the table in `docs/spec.md`, `tests/unit/statuses.test.ts`, the `update_lead` tool description in `app/api/mcp/route.ts` |
+| Add a lead source | `lib/statuses.ts`, a migration for the check constraint, the spec (`tests/unit/statuses.test.ts` fails if the two lists differ) |
+| Add a lead field | A migration (column and `create_lead`), `lib/validation.ts`, `Lead` and `toLead` in `lib/leads.ts`, the `create_lead` tool schema in `app/api/mcp/route.ts`, the spec |
+| Add a list filter | `listQuerySchema` in `lib/validation.ts`, `listLeads` in `lib/leads.ts`, the `find_leads` tool schema in `app/api/mcp/route.ts`, an index in a migration, the spec |
+| Change the page size | `DEFAULT_PAGE_SIZE` and `MAX_PAGE_SIZE` in `lib/validation.ts`, the `limit` description in the `find_leads` tool, the spec |
 | Add a validation rule | `lib/validation.ts`, a unit test, the field table in the spec |
 
 After any of these, update `requests.http` and `scripts/smoke.mjs` if an example or a check is affected.
