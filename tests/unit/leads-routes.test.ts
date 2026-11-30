@@ -141,6 +141,7 @@ describe("unsupported methods", () => {
       const res = await handler!(new Request("http://test/api/leads", { method }), { params: Promise.resolve({ id: "x" }) });
       expect(res.status, method).toBe(405);
       expect(res.headers.get("allow"), method).toBe(allow);
+      expect((await res.json()).error.code, method).toBe("method_not_allowed");
     }
   });
 });
