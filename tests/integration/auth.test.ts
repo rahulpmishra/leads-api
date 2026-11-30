@@ -52,6 +52,19 @@ describe("database lockdown", () => {
     const { data } = await serviceClient().from("leads").select("id").eq("phone", phone.stored);
     expect(data).toEqual([]);
   });
+
+  it("the publishable key cannot call update_lead or write to a table", async () => {
+    // a no-op body even if the lockdown were missing: the id doesn't exist and nothing changes
+    const rpc = await anon().rpc("update_lead", {
+      p_id: "00000000-0000-4000-8000-000000000000", p_expected_status: "new",
+      p_new_status: null, p_note: null, p_api_key_name: "anon",
+    });
+    expect(rpc.error?.code).toBe("42501");
+
+    const phone = testPhone(98);
+    const insert = await anon().from("leads").insert({ name: "Should Not Exist", phone: phone.stored, source: "website" });
+    expect(insert.error?.code).toBe("42501");
+  });
 });
 
 describe("keep-alive cron (real database)", () => {

@@ -133,6 +133,18 @@ describe("POST /api/leads: duplicates", () => {
     expect(events[1].data.submitted).toMatchObject({ name: "A. Patel", source: "website", budget: 900000 });
   });
 
+  // the fill path that once failed with "malformed array literal": every fillable field, and updated_at moves
+  it("fills an empty budget and looking_for too, and moves updated_at", async () => {
+    const phone = testPhone(21);
+    const first = await post({ name: "Mei Chen", phone: phone.input, source: "referral", email: "mei@example.com" });
+    const again = await post({ name: "Mei Chen", phone: phone.input, source: "instagram", budget: "$850k", looking_for: "Condo near Union" });
+
+    expect(again.json.data).toMatchObject({ email: "mei@example.com", budget: 850000, looking_for: "Condo near Union" });
+    expect(Date.parse(again.json.data.updated_at)).toBeGreaterThan(Date.parse(first.json.data.updated_at));
+    const events = await eventsFor(first.json.data.id);
+    expect(events[1].data.filled).toEqual(["budget", "looking_for"]);
+  });
+
   it("10 simultaneous submissions of one phone create exactly one lead", async () => {
     const phone = testPhone(30);
     const results = await Promise.all(
