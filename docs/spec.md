@@ -22,7 +22,7 @@ A small real estate team in the GTA gets leads from their website, Instagram, Fa
 - Timestamps are ISO-8601 in UTC.
 - String inputs are trimmed. An empty string or `null` on an optional field counts as not sent.
 - `status` and `source` are case-insensitive everywhere (bodies and query parameters) and stored lowercase.
-- Free text (`name`, `looking_for`, `notes`, `note`) can't contain control characters other than tabs and newlines, or half an emoji (text cut in the middle of a character). Either is a `422` on that field.
+- Free text (`name`, `looking_for`, `notes`, `note`) can't contain ASCII control characters (U+0000–U+001F and U+007F) other than tabs and newlines, or half an emoji (text cut in the middle of a character). Either is a `422` on that field. In `name`, any run of whitespace (including a vertical tab or form feed) first becomes one space.
 
 ## Lead fields
 
@@ -31,7 +31,7 @@ A small real estate team in the GTA gets leads from their website, Instagram, Fa
 | `id` | set by API | UUID |
 | `name` | required | 1–200 characters after trimming. A run of spaces inside the name becomes one space. |
 | `phone` | required | Must be a valid Canadian number. Any common format is accepted, as a string or a plain number (`4165550199`), and stored as `+1XXXXXXXXXX`. An extension (`ext 22`) is ignored. US and other countries' numbers are rejected. |
-| `email` | optional | Valid email, stored lowercase |
+| `email` | optional | Valid email, up to 254 characters, stored lowercase |
 | `source` | required | `website`, `instagram`, `facebook`, `phone`, `referral`. Case-insensitive on input, stored lowercase. |
 | `budget` | optional | CAD, whole dollars, more than 0 and at most 1,000,000,000. Accepts a number or a string like `"750000"`, `"$750,000"`, `"750k"`, `"1.2M"`, `"750 000"`, `"CAD 750k"`. Decimals are rounded to the dollar. At most 40 characters as text. A comma is read only as a thousands separator, so `"750000,50"` or `"1,2M"` is rejected rather than guessed. Ranges (`"500k-700k"`), negatives and words are rejected. |
 | `looking_for` | optional | Free text, up to 1,000 characters |
@@ -112,7 +112,7 @@ Event types: `created`, `note`, `status_change`, `repeat_submission`. `by` is th
 
 ### PATCH /api/leads/:id: change status and/or add a note
 
-Body: `{ "status": "contacted", "note": "Left a voicemail" }`. Send at least one of the two. Any other field is a `422` (this endpoint is strict, so a typo like `notes` or `stauts` doesn't get silently dropped).
+Body: `{ "status": "contacted", "note": "Left a voicemail" }`. Send at least one of the two. `note` is up to 5,000 characters. Any other field is a `422` (this endpoint is strict, so a typo like `notes` or `stauts` doesn't get silently dropped).
 
 - Allowed change: `200` with the updated lead and timeline (same shape as GET by id).
 - `status` equal to the current status: `200`, no change and no timeline entry. This makes integration retries harmless. A note in the same request is still added.
@@ -129,7 +129,7 @@ On a repeat submission:
 
 1. No second lead is created. The response is `200` with the existing lead and `duplicate: true`.
 2. Empty fields on the existing lead (`email`, `budget`, `looking_for`) are filled from the new submission. Existing values are never overwritten. `name`, `source` and `status` do not change.
-3. A `repeat_submission` event goes on the timeline. Its `data` holds the full submission and the list of fields that were filled, so the agent sees that the person came back and from which source.
+3. A `repeat_submission` event goes on the timeline. Its `data` holds the submission as normalised (known fields only, phone as `+1…`, budget in dollars) and the list of fields that were filled, so the agent sees that the person came back and from which source.
 4. If the submission carries `notes`, a `note` event is added as well.
 
 The rule is enforced by a unique index on the stored phone, inside a single SQL function. Two submissions arriving at the same moment still produce one lead.
@@ -182,7 +182,7 @@ Cursor-based, newest first. Each lead has an internal, ever-increasing sequence 
 
 ## Auth
 
-- Header `x-api-key`. Each integration (website form, ad tool, reviewer) gets its own key with a name.
+- Header `x-api-key`. Each integration (website form, ad tool, reviewer) gets its own key with a name. The header is trimmed, and a value over 200 characters is refused without a database lookup.
 - Keys look like `lk_` followed by 32 random characters. Only the SHA-256 hash is stored in `api_keys`. A database leak doesn't reveal a working key. SHA-256 is enough here (no bcrypt) because the keys are long random strings, not passwords people choose.
 - A key is switched off by setting `revoked_at`. The other integrations keep working.
 - To make a key, print a new key and its hash, give the key to the integration, and store only the hash (Supabase SQL editor):
@@ -211,15 +211,15 @@ SQL lives in `supabase/migrations/`.
 - `GET /`: public JSON index with the API name, the endpoint list and a link to the repo. It holds no lead data and needs no key. Like every response, it has an `x-request-id` header.
 - `GET /api/cron/keepalive`: called once a day by Vercel Cron with `Authorization: Bearer <CRON_SECRET>`. It runs one tiny query so the free Supabase project isn't paused for inactivity during the review week. A missing or wrong token gets a `401` (`unauthorized`) in the shared error shape. This route uses the cron secret, not an API key.
 - Unknown `/api/...` paths return the JSON `404` above. The key is checked first there too, so without a key they return `401`.
-- A few answers come from Next.js itself, not from our code, so they have no `x-request-id` and no key check. None of them holds lead data. `OPTIONS` on any route is a `204` whose `Allow` header lists every method the route file exports, including the ones that answer `405`. `PUT` or `PATCH` on `/api/mcp` is an empty `405`. `GET /api` with nothing after it is Next's HTML `404`.
+- A few answers come from Next.js itself, not from our code, so they have no `x-request-id` and no key check. None of them holds lead data. `OPTIONS` on any route is a `204` whose `Allow` header lists every method the route file exports, including the ones that answer `405`. A method a route file doesn't export is an empty `405`: `PUT` or `PATCH` on `/api/mcp`, and anything but `GET` on `/` or `/api/cron/keepalive`. `GET /api` with nothing after it is Next's HTML `404`.
 
 ## Tests
 
 - `npm test`: unit tests, no database. Phone formats, budget parsing, the transition table, cursor encoding, request validation and error shapes, plus the lead routes with the database swapped for an in-memory stand-in (status codes, body shapes, exact page sizes, 405s). Also run by GitHub Actions on every push, with a type check.
-- `npm run test:integration`: calls the real route handlers against the Supabase project in `.env.local`. Covers auth failures, every error code, duplicates and fill-blanks, 10 simultaneous submissions of the same phone producing exactly one lead, transitions including the race, and paging through to the end with no repeats. The tests share the reviewers' database, so they follow strict rules: every test phone is `+1 867 555-01xx` (the 555-01xx exchange is reserved for fictional numbers), and every test key is named `test-run-*`. Rows matching either are deleted at the start of each run (leftovers from a crashed run) and again at the end. Run one integration run at a time: two at once delete each other's rows and keys and fail.
-- The integration run also checks the lockdown: the publishable key can't read any table or call `create_lead`, and fails outright if that key is missing from `.env.local`.
+- `npm run test:integration`: calls the real route handlers against the Supabase project in `.env.local`. Covers auth failures, every error code except `internal_error` and the `status_conflict` race (those two are pinned in unit tests with the database stubbed, and the race is also run against the real SQL function), duplicates and fill-blanks, 10 simultaneous submissions of the same phone producing exactly one lead, transitions including the race, and paging through to the end with no repeats. The tests share the reviewers' database, so they follow strict rules: every test phone is `+1 867 555-01xx` (the 555-01xx exchange is reserved for fictional numbers), and every test key is named `test-run-*`. Rows matching either are deleted at the start of each run (leftovers from a crashed run) and again at the end. Run one integration run at a time: two at once delete each other's rows and keys and fail.
+- The integration run also checks the lockdown: the publishable key can't read or write any table or call either SQL function (each refused with `42501`), and the run fails outright if that key is missing from `.env.local`.
 - `npm run smoke -- <base-url>`: an end-to-end check of a running API (local or live) against this spec, using `LEADS_API_KEY`. The API has no delete, so instead of adding a lead per run it reuses one permanent lead: **"Smoke Test (automated check)", phone `+19055550142`**, left in status `contacted`. A reviewer listing leads will see it; it is test data.
-- `npm run check-secrets -- --history`: scans every commit for keys and for the real values in `.env.local`. CI runs it on every push.
+- `npm run check-secrets -- --history`: scans every commit and commit message for key patterns, and locally also for the real values in `.env.local` (secrets, the Supabase URL and project ref). CI runs it on every push, where there is no `.env.local`, so CI does the pattern scan only.
 
 ## Out of scope (written down, not built)
 
