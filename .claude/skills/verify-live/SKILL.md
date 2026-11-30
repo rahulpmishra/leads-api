@@ -1,4 +1,5 @@
 ---
+name: verify-live
 description: Smoke-test a deployed URL against docs/spec.md and explain any failure
 argument-hint: [base-url]
 allowed-tools: Bash(node scripts/smoke.mjs *)

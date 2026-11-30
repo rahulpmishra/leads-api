@@ -67,5 +67,5 @@ After any of these, update `requests.http` and `scripts/smoke.mjs` if an example
 
 - `agents/spec-check.md` compares the code, tests and examples with the spec, rule by rule. Read-only.
 - `agents/security-review.md` checks secrets, key handling, the database lockdown and what errors reveal. Read-only.
-- `commands/verify-live.md` is `/verify-live <url>`: runs the smoke test against a deployment and explains each failure.
+- `skills/verify-live/SKILL.md` is `/verify-live <url>`: runs the smoke test against a deployment and explains each failure.
 - `settings.json` holds one hook. Before any `git commit` it runs `scripts/check-secrets.mjs` over the working tree, and before any `git push` over the full history. A finding blocks the command.
