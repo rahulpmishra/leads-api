@@ -266,11 +266,24 @@ describe("control characters", () => {
     expect(fieldsOf(createLeadSchema.safeParse(body))).toEqual([field]);
   });
 
-  it("a PATCH note with NUL is a 422", () => {
-    expect(fieldsOf(updateLeadSchema.safeParse({ note: "x\u0000" }))).toEqual(["note"]);
+  // Half an emoji (text cut in the middle of one) is also refused by Postgres: a 500 until this check.
+  it.each([
+    ["name", { ...valid, name: "Priya \ud83d" }],
+    ["looking_for", { ...valid, looking_for: "\ude00 condo" }],
+    ["notes", { ...valid, notes: "Loves the house \ud83d" }],
+  ])("422 on half an emoji in %s", (field, body) => {
+    const r = createLeadSchema.safeParse(body);
+    expect(fieldsOf(r)).toEqual([field]);
+    expect(r.error?.issues[0].message).toBe("Must not contain control characters or broken emoji.");
   });
 
-  it("newlines and tabs in notes are fine", () => {
+  it("a PATCH note with NUL or half an emoji is a 422", () => {
+    expect(fieldsOf(updateLeadSchema.safeParse({ note: "x\u0000" }))).toEqual(["note"]);
+    expect(fieldsOf(updateLeadSchema.safeParse({ note: "Called \ud83d" }))).toEqual(["note"]);
+  });
+
+  it("newlines, tabs and whole emoji are fine", () => {
     expect(createLeadSchema.safeParse({ ...valid, notes: "line 1\nline 2\r\n\tindented" }).success).toBe(true);
+    expect(createLeadSchema.safeParse({ ...valid, name: "Priya 😀", notes: "🏡" }).success).toBe(true);
   });
 });

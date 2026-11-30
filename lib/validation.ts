@@ -60,8 +60,9 @@ export function parseBudget(input: unknown): Result<number | undefined> {
 // Control characters other than tab and newlines. Postgres text can't store \u0000 at all,
 // and the rest are never meant to be in a name or a note.
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
-const noControlChars = (s: string) => !CONTROL_CHARS.test(s);
-const CONTROL_MESSAGE = "Must not contain control characters.";
+// isWellFormed() is false for half an emoji (text cut mid-character), which Postgres also refuses.
+const noControlChars = (s: string) => !CONTROL_CHARS.test(s) && s.isWellFormed();
+const CONTROL_MESSAGE = "Must not contain control characters or broken emoji.";
 
 // Forms send "" or null for fields the person left empty: treat both as "not sent".
 const blankToUndefined = (v: unknown) =>

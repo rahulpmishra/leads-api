@@ -20,6 +20,7 @@ A small real estate team in the GTA gets leads from their website, Instagram, Fa
 - Every response has an `x-request-id` header. Error bodies repeat it as `request_id`.
 - Timestamps are ISO-8601 in UTC.
 - String inputs are trimmed. An empty string on an optional field counts as not sent.
+- Free text (`name`, `looking_for`, `notes`, `note`) can't contain control characters other than tabs and newlines, or half an emoji (text cut in the middle of a character). Either is a `422` on that field.
 
 ## Lead fields
 
