@@ -34,6 +34,8 @@ export function parseBudget(input: unknown): Result<number | undefined> {
     amount = input;
   } else if (typeof input === "string") {
     if (input.trim() === "") return { ok: true, value: undefined };
+    // length first: the cleaning regexes below are slow on a long run of spaces
+    if (input.trim().length > 40) return { ok: false, message: BUDGET_HELP };
     const cleaned = input
       .trim()
       .replace(/^cad\s*/i, "")

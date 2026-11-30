@@ -80,6 +80,15 @@ describe("parseBudget", () => {
     expect(parseBudget(input)).toEqual({ ok: true, value: expected });
   });
 
+  // The cleaning regexes are slow on a long run of spaces, so the length is checked first.
+  it("rejects a budget longer than 40 characters, and does it at once", () => {
+    expect(parseBudget("1" + " ".repeat(40) + "000").ok).toBe(false);
+    expect(parseBudget("  CAD 1,250,000.50  ").ok).toBe(true);
+    const start = performance.now();
+    expect(parseBudget("1" + " ".repeat(60_000) + "x").ok).toBe(false);
+    expect(performance.now() - start).toBeLessThan(50);
+  });
+
   it.each(["750000,50", "1,2M", "7,50,000", "1,0000", "1,00"])("rejects %j: a comma that isn't a thousands separator", (input) => {
     expect(parseBudget(input).ok).toBe(false);
   });

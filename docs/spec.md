@@ -31,7 +31,7 @@ A small real estate team in the GTA gets leads from their website, Instagram, Fa
 | `phone` | required | Must be a valid Canadian number. Any common format is accepted and stored as `+1XXXXXXXXXX`. An extension (`ext 22`) is ignored. US and other countries' numbers are rejected. |
 | `email` | optional | Valid email, stored lowercase |
 | `source` | required | `website`, `instagram`, `facebook`, `phone`, `referral`. Case-insensitive on input, stored lowercase. |
-| `budget` | optional | CAD, whole dollars, more than 0 and at most 1,000,000,000. Accepts a number or a string like `"750000"`, `"$750,000"`, `"750k"`, `"1.2M"`, `"750 000"`, `"CAD 750k"`. Decimals are rounded to the dollar. A comma is read only as a thousands separator, so `"750000,50"` or `"1,2M"` is rejected rather than guessed. Ranges (`"500k-700k"`), negatives and words are rejected. |
+| `budget` | optional | CAD, whole dollars, more than 0 and at most 1,000,000,000. Accepts a number or a string like `"750000"`, `"$750,000"`, `"750k"`, `"1.2M"`, `"750 000"`, `"CAD 750k"`. Decimals are rounded to the dollar. At most 40 characters as text. A comma is read only as a thousands separator, so `"750000,50"` or `"1,2M"` is rejected rather than guessed. Ranges (`"500k-700k"`), negatives and words are rejected. |
 | `looking_for` | optional | Free text, up to 1,000 characters |
 | `notes` | optional on create | Up to 5,000 characters. Saved as the first note in the lead's timeline. |
 | `status` | set by API | Starts as `new` (see Status changes) |
