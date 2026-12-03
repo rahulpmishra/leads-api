@@ -131,7 +131,7 @@ expectError("PATCH {} -> 422", await call("PATCH", one, { body: {} }), 422, "val
 expectError("PATCH with a misspelt field -> 422", await call("PATCH", one, { body: { notes: "should be note" } }), 422, "validation_failed");
 
 // --- status changes. First bring the lead to "contacted" from wherever the last run left it.
-const stepsToContacted = { new: ["contacted"], contacted: [], closed_lost: ["contacted"], qualified: ["closed_lost", "contacted"] };
+const stepsToContacted = { new: ["contacted"], contacted: [], closed_lost: ["contacted"], closed_won: ["contacted"], qualified: ["closed_lost", "contacted"] };
 const steps = stepsToContacted[dup?.status];
 if (!steps) {
   check("smoke lead can still be moved", false, `it is ${dup?.status}, which is final`);

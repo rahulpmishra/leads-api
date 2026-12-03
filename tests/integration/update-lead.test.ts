@@ -95,12 +95,15 @@ describe("PATCH /api/leads/:id: refused changes", () => {
     expect((await eventsFor(id)).map((e) => e.type)).toEqual(["created"]);
   });
 
-  it("409 for any change after closed_won", async () => {
+  it("a won lead can only be reopened as contacted (a past client came back)", async () => {
     const id = await newLead();
     for (const status of ["contacted", "qualified", "closed_won"]) await patch(id, { status });
-    const res = await patch(id, { status: "contacted" });
-    expect(res.status).toBe(409);
-    expect(res.json.error.allowed_next).toEqual([]);
+    const bad = await patch(id, { status: "qualified" });
+    expect(bad.status).toBe(409);
+    expect(bad.json.error.allowed_next).toEqual(["contacted"]);
+    const res = await patch(id, { status: "contacted", note: "Wants to buy again" });
+    expect(res.status).toBe(200);
+    expect(res.json.data.status).toBe("contacted");
   });
 
   it("422 for an empty body, an unknown field or a bad status", async () => {

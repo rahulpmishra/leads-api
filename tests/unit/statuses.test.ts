@@ -8,7 +8,7 @@ const expected: Record<Status, Status[]> = {
   contacted: ["qualified", "closed_lost"],
   qualified: ["closed_won", "closed_lost"],
   closed_lost: ["contacted"],
-  closed_won: [],
+  closed_won: ["contacted"],
 };
 
 describe("status transitions", () => {
@@ -24,9 +24,12 @@ describe("status transitions", () => {
     }
   });
 
-  it("closed_won is final and a lost lead can be reopened", () => {
-    expect(allowedNext("closed_won")).toEqual([]);
+  it("a closed lead, won or lost, can be reopened as contacted when the person comes back", () => {
+    expect(allowedNext("closed_won")).toEqual(["contacted"]);
+    expect(canTransition("closed_won", "contacted")).toBe(true);
     expect(canTransition("closed_lost", "contacted")).toBe(true);
+    expect(canTransition("closed_won", "new")).toBe(false);
+    expect(canTransition("closed_won", "closed_lost")).toBe(false);
   });
 
   it("no status skips straight to closed_won from new", () => {

@@ -144,9 +144,9 @@ All statuses and allowed moves live in `lib/statuses.ts`.
 | `contacted` | `qualified`, `closed_lost` |
 | `qualified` | `closed_won`, `closed_lost` |
 | `closed_lost` | `contacted` (the person came back, so the lead is reopened) |
-| `closed_won` | none (final) |
+| `closed_won` | `contacted` (a past client came back, e.g. to buy again) |
 
-Why: the pipeline moves forward one step at a time, any open lead can be lost, a lost lead can be reopened, and a won deal is final. A repeat submission does not change status on its own; the agent sees it on the timeline and decides.
+Why: the pipeline moves forward one step at a time, and any open lead can be lost. A closed lead, lost or won, can be reopened, because a person who comes back (a past client buying again is the best kind of lead) shouldn't stay buried under a closed status. A repeat submission does not change status on its own; the agent sees it on the timeline and decides.
 
 ## Errors
 

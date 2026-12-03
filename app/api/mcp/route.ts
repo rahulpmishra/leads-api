@@ -100,8 +100,8 @@ function tools(keyName: string, requestId: string) {
           title: "Update a lead",
           description:
             "Change a lead's status and/or add a note. Allowed moves: new -> contacted/closed_lost, " +
-            "contacted -> qualified/closed_lost, qualified -> closed_won/closed_lost, closed_lost -> contacted. " +
-            "closed_won is final.",
+            "contacted -> qualified/closed_lost, qualified -> closed_won/closed_lost, " +
+            "closed_lost -> contacted and closed_won -> contacted (the person came back).",
           // loose for the same reason: a misspelt "notes" must reach updateLeadSchema and be named there
           inputSchema: z.looseObject({
             id: z.string().describe("Lead id (UUID)"),
