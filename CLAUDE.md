@@ -46,7 +46,7 @@ REST API for a real estate team's leads. Next.js route handlers on Vercel, Supab
 - A write that touches two tables goes through a SQL function, so it is one transaction.
 - A schema change is a new migration file. Don't edit a migration that has been applied.
 - `SUPABASE_SECRET_KEY` is server only and never gets a `NEXT_PUBLIC_` prefix. Don't read or print `.env.local`.
-- Stage files by path. No `git add -A` and no `git add .`. Commit messages are one line with no trailers.
+- Stage files by path. No `git add -A` and no `git add .`. Commit messages are one line.
 - Keep the code plain: few files, no clever types, a comment only where a decision needs explaining.
 - When the AI gets something wrong, add a row to `docs/ai-log.md` at the time.
 - Check the current docs for Next.js, Supabase and zod before relying on memory.
