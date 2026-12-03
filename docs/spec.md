@@ -30,7 +30,7 @@ A small real estate team in the GTA gets leads from their website, Instagram, Fa
 |---|---|---|
 | `id` | set by API | UUID |
 | `name` | required | 1–200 characters after trimming. A run of spaces inside the name becomes one space. |
-| `phone` | required | Must be a valid Canadian number. Any common format is accepted, as a string or a plain number (`4165550199`), and stored as `+1XXXXXXXXXX`. An extension (`ext 22`) is ignored. US and other countries' numbers are rejected. |
+| `phone` | required | Must be a valid Canadian number, or a toll-free number (800, 833, 844, 855, 866, 877, 888), which Canada and the US share. Any common format is accepted, as a string or a plain number (`4165550199`), and stored as `+1XXXXXXXXXX`. An extension (`ext 22`) is dropped and not stored anywhere (see Duplicates). Other US numbers and other countries' numbers are rejected. |
 | `email` | optional | Valid email, up to 254 characters, stored lowercase |
 | `source` | required | `website`, `instagram`, `facebook`, `phone`, `referral`. Case-insensitive on input, stored lowercase. |
 | `budget` | optional | CAD, whole dollars, more than 0 and at most 1,000,000,000. Accepts a number or a string like `"750000"`, `"$750,000"`, `"750k"`, `"1.2M"`, `"750 000"`, `"CAD 750k"`. Decimals are rounded to the dollar. At most 40 characters as text. A comma is read only as a thousands separator, so `"750000,50"` or `"1,2M"` is rejected rather than guessed. Ranges (`"500k-700k"`), negatives and words are rejected. |
@@ -134,6 +134,8 @@ On a repeat submission:
 
 The rule is enforced by a unique index on the stored phone, inside a single SQL function. Two submissions arriving at the same moment still produce one lead.
 
+Assumption: one phone number is one person. Because the extension is dropped, two people on one office line (`ext 12` and `ext 34`) are treated as the same person. The second gets back the first person's lead with `duplicate: true`, and their name and details are kept only in the `repeat_submission` event, without the extension.
+
 ## Status changes
 
 All statuses and allowed moves live in `lib/statuses.ts`.
@@ -195,6 +197,7 @@ Cursor-based, newest first. Each lead has an internal, ever-increasing sequence 
   insert into public.api_keys (name, key_hash) values ('website-form', '<the hash>');
   ```
 - The timeline records which key made each change.
+- Every key can read every lead, so a key belongs on a server (a form's backend, an ad tool's webhook), never in browser code. Write-only keys for web forms are the next step (see Out of scope).
 
 ## Data model
 
@@ -225,7 +228,7 @@ SQL lives in `supabase/migrations/`.
 
 - Editing name, phone, email or budget after creation (PATCH covers status and notes only, as the brief says).
 - Deleting leads.
-- Rate limiting and per-key permissions (read-only vs write keys).
+- Rate limiting, and per-key permissions such as write-only keys for web forms.
 - Assigning leads to agents.
 - Filtering by several statuses at once, or by date.
 

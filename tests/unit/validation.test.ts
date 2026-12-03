@@ -27,13 +27,22 @@ describe("normalisePhone", () => {
     expect(normalisePhone(input)).toEqual({ ok: true, phone: expected });
   });
 
+  // The library labels toll-free numbers US, but they're shared by Canada and the US.
+  it.each([
+    ["1-800-555-0199", "+18005550199"],
+    ["(888) 555 0199", "+18885550199"],
+    ["+1 833.555.0199", "+18335550199"],
+  ])("accepts the toll-free number %j as %s", (input, expected) => {
+    expect(normalisePhone(input)).toEqual({ ok: true, phone: expected });
+  });
+
   it("rejects a US number and says why", () => {
     const r = normalisePhone("212-555-0199");
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.message).toMatch(/Canadian/);
   });
 
-  it.each(["555-0199", "416-555-019", "+44 20 7946 0958", "call me", "", "4165550199999"])(
+  it.each(["900-555-0199", "555-0199", "416-555-019", "+44 20 7946 0958", "call me", "", "4165550199999"])(
     "rejects %j",
     (input) => {
       expect(normalisePhone(input).ok).toBe(false);

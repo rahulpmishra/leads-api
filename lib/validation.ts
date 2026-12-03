@@ -9,12 +9,16 @@ type Result<T> = { ok: true; value: T } | { ok: false; message: string };
 
 // ---------------------------------------------------------------- phone
 
+// Toll-free area codes are shared by Canada and the US, but the library labels them US.
+const TOLL_FREE = ["800", "833", "844", "855", "866", "877", "888"];
+
 export function normalisePhone(input: string): { ok: true; phone: string } | { ok: false; message: string } {
   const parsed = parsePhoneNumberFromString(input.trim(), "CA");
   if (!parsed || !parsed.isValid()) {
     return { ok: false, message: "Must be a valid Canadian phone number, e.g. 416-555-0199." };
   }
-  if (parsed.country !== "CA") {
+  const tollFree = parsed.countryCallingCode === "1" && TOLL_FREE.includes(parsed.nationalNumber.slice(0, 3));
+  if (parsed.country !== "CA" && !tollFree) {
     return { ok: false, message: `Must be a Canadian phone number (this one looks like ${parsed.country ?? "another country"}).` };
   }
   return { ok: true, phone: parsed.number }; // E.164, e.g. +14165550199; any extension is dropped
